@@ -7,12 +7,7 @@ date: 2026-12-28 12:00:00
 
 ## 音樂
 
-- [音樂練習三件套](/music/)：音程練習、音階出題卡與猜和弦。
-- [音程練習](/music/interval-training/)：聽音並回答音程。
-- [音階出題卡](/music/scale-cards/)：依落點與練習限制即時抽卡。
-- [猜和弦](/music/chord-quiz/)：看指型圖猜和弦。
-- [Guitar Fretboard](/guitar/)：吉他指板視覺化。
-- [Chord Reflex](/musapp/)：和弦反應練習。
+- [音樂練習工具總覽](/music/)：音程練習、音階出題卡、猜和弦、Guitar Fretboard 與 Chord Reflex。
 
 ## 其他
 

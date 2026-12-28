@@ -1,10 +1,17 @@
 ---
-title: 音樂練習三件套
+title: Music Apps
 date: 2026-12-28 12:00:00
 ---
 
-<div style="width:100%;height:82vh;min-height:560px;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
-  <iframe src="/files/music-practice/" title="音樂練習三件套" style="width:100%;height:100%;border:0;display:block;" loading="lazy" referrerpolicy="no-referrer"></iframe>
-</div>
+這裡整理部落格上的音樂練習工具。選擇一項即可直接開始，也可以從 [全站 App 目錄](/apps/) 瀏覽其他工具。
 
-<p style="margin-top:10px;font-size:13px;color:#6b7280;">若頁面未顯示，可<a href="/files/music-practice/">直接開啟音樂練習三件套</a>。</p>
+## 音樂練習三件套
+
+- [音程練習](/music/interval-training/)：聽兩個音，練習辨認音程。
+- [音階出題卡](/music/scale-cards/)：依照落點目標與練習限制抽卡。
+- [猜和弦](/music/chord-quiz/)：看吉他指型圖猜和弦，並認識組成音。
+
+## 其他音樂工具
+
+- [Guitar Fretboard](/guitar/)：在吉他指板上查看音符與位置。
+- [Chord Reflex](/musapp/)：和弦辨認反應練習。
