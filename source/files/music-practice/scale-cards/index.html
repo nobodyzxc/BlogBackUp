@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>音階出題卡</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f4ecdc; --surface:#fdf8ec; --surface2:#eadfc8; --text:#241c11;
+    --dim:#7a6a52; --border:#d9c9a8; --accent:#b97a1e; --on-accent:#fff8ea;
+    --red:#b6452f; --green:#5d7d3a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#12100e; --surface:#1e1b17; --surface2:#2a251e; --text:#f3ead9;
+      --dim:#a89880; --border:#3a332a; --accent:#e8a33d; --on-accent:#241a08;
+      --red:#e0705a; --green:#9dc06e;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{font:inherit; cursor:pointer; border:0; background:none; color:inherit; min-height:36px;}
+  button:disabled{opacity:.5; cursor:default;}
+  .display{font-family:"Songti TC","Noto Serif TC","PMingLiU",serif;}
+  #app{
+    height:100%; max-width:42rem; margin:0 auto;
+    display:flex; flex-direction:column; gap:8px; padding:8px 12px 12px;
+  }
+  header{display:flex; align-items:center; gap:8px; flex-shrink:0;}
+  header .titles{flex:1; min-width:0;}
+  h1{margin:0; font-size:26px; line-height:1.15; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .subtitle{margin:0; font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .fresh{text-align:center; flex-shrink:0;}
+  .fresh b{display:block; font-size:24px; line-height:1; color:var(--green);}
+  .fresh span{display:block; margin-top:2px; font-size:10px; line-height:1; color:var(--dim);}
+  .pill-btn{
+    flex-shrink:0; white-space:nowrap; border:1px solid var(--border);
+    background:var(--surface); border-radius:999px; padding:8px 12px;
+    font-size:12px; font-weight:600;
+  }
+  #degrees{display:flex; flex-wrap:nowrap; gap:4px; flex-shrink:0;}
+  #degrees span{
+    flex:1; white-space:nowrap; border-radius:6px; padding:4px 2px;
+    text-align:center; font-size:12px; font-weight:600;
+    background:var(--surface2); overflow:hidden;
+  }
+  #degrees span.char{background:var(--accent); color:var(--on-accent);}
+  #card{
+    flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden;
+    border:2px solid var(--border); background:var(--surface);
+    border-radius:24px; padding:10px 16px; box-shadow:0 1px 3px rgba(0,0,0,.08);
+  }
+  .card-top{display:flex; align-items:center; justify-content:space-between; flex-shrink:0;}
+  #card-kind{margin:0; font-size:14px; font-weight:700; letter-spacing:.04em; color:var(--accent);}
+  #timer{margin:0; font-size:14px; color:var(--dim); font-variant-numeric:tabular-nums;}
+  .landing-label{margin:4px 0 0; font-size:12px; color:var(--dim); flex-shrink:0;}
+  #landing{display:flex; flex-wrap:nowrap; align-items:center; gap:6px; flex-shrink:0; white-space:nowrap;}
+  #landing .arrow{font-size:18px; color:var(--dim); flex-shrink:0;}
+  #landing .deg{font-weight:900; line-height:1.05; white-space:nowrap; flex-shrink:0;}
+  .card-body{flex:1; min-height:0; overflow:hidden;}
+  #card-title{margin:6px 0 0; font-size:15px; line-height:1.4;}
+  .constraints-label{margin:8px 0 0; font-size:12px; font-weight:600; color:var(--dim);}
+  #constraints{margin:6px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px;}
+  #constraints li{
+    white-space:nowrap; border:1px solid var(--accent); color:var(--accent);
+    border-radius:999px; padding:2px 10px; font-size:13px; font-weight:600;
+  }
+  #tip{margin:8px 0 0; background:var(--surface2); border-radius:12px; padding:6px 12px; font-size:13px; line-height:1.4;}
+  .card-actions{margin-top:8px; display:flex; flex-wrap:nowrap; gap:8px; flex-shrink:0;}
+  .card-actions button{flex:1; white-space:nowrap; border-radius:999px; padding:10px 8px; font-size:14px;}
+  #play-landing{background:var(--accent); color:var(--on-accent); font-weight:700;}
+  #redraw{border:1px solid var(--border); font-weight:600;}
+  .metro{
+    margin-top:8px; padding-top:8px; border-top:1px solid var(--border);
+    display:flex; flex-wrap:nowrap; align-items:center; gap:8px; flex-shrink:0;
+  }
+  #metro-toggle{flex-shrink:0; white-space:nowrap; border-radius:999px; padding:8px 12px; font-size:13px; font-weight:700; background:var(--surface2);}
+  #metro-toggle.on{background:var(--red); color:#fff;}
+  #beats{display:flex; align-items:center; gap:4px; flex-shrink:0;}
+  #beats span{width:8px; height:8px; border-radius:999px; background:var(--border); transition:all .08s;}
+  #beats span.active{width:12px; height:12px; background:var(--text);}
+  #beats span.active.first{width:14px; height:14px; background:var(--accent);}
+  .bpm{flex:1; min-width:0; display:flex; align-items:center; gap:6px; font-size:13px;}
+  .bpm b{flex-shrink:0; white-space:nowrap; font-variant-numeric:tabular-nums;}
+  .bpm input{flex:1; min-width:0; accent-color:var(--accent); min-height:36px;}
+  #rating-zone{flex-shrink:0;}
+  #notice{
+    margin:0; padding-bottom:6px; text-align:center; font-size:12px; color:var(--dim);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #notice.good{font-weight:600; color:var(--accent);}
+  #notice.err{font-weight:600; color:var(--red);}
+  .ratings{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .ratings button{white-space:nowrap; border-radius:16px; padding:12px 4px; font-size:16px; font-weight:900; color:#fff;}
+  /* popup */
+  #popup{
+    position:fixed; inset:0; z-index:50; display:none;
+    align-items:flex-end; justify-content:center; background:rgba(0,0,0,.45);
+  }
+  #popup.open{display:flex;}
+  @media (min-width:640px){ #popup{align-items:center;} .sheet{border-radius:24px !important;} }
+  .sheet{
+    width:100%; max-width:36rem; max-height:88dvh; display:flex; flex-direction:column;
+    background:var(--surface); border-radius:24px 24px 0 0; padding:12px 16px 0;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .tabs{display:flex; gap:6px; flex-shrink:0;}
+  .tabs button{flex:1; white-space:nowrap; border-radius:999px; padding:8px; font-size:14px; font-weight:700; background:var(--surface2); color:var(--dim);}
+  .tabs button[aria-selected="true"]{background:var(--accent); color:var(--on-accent);}
+  .tabs #close-popup{flex:0 0 auto; padding:8px 12px; color:var(--text);}
+  .tab-body{flex:1; min-height:0; overflow-y:auto; padding:12px 0 16px;}
+  .tab-body h2{margin:16px 0 0; font-size:14px; font-weight:600;}
+  .tab-body h2:first-child{margin-top:0;}
+  .tab-body h2.dim{color:var(--dim);}
+  .chips{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;}
+  .chips button{min-width:44px; border-radius:8px; padding:8px 12px; font-size:14px; font-weight:600; background:var(--surface2);}
+  .chips button[aria-pressed="true"]{background:var(--accent); color:var(--on-accent);}
+  .difficulty-row{margin-top:20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
+  .difficulty-row p{margin:0; font-size:14px; font-weight:600;}
+  .difficulty-row .hint{font-size:12px; font-weight:400; color:var(--dim);}
+  .lvls{display:flex; gap:4px;}
+  .lvls button{width:36px; height:36px; min-height:36px; border-radius:6px; font-size:12px; font-weight:700; background:var(--surface2); color:var(--dim);}
+  .lvls button.on{background:var(--accent); color:var(--on-accent);}
+  .note{margin:12px 0 0; font-size:12px; line-height:1.6; color:var(--dim);}
+  .progress-head{display:flex; align-items:center; gap:16px;}
+  .progress-head .big{font-size:48px; font-weight:700; line-height:1; color:var(--green);}
+  .progress-head .cap{margin-top:4px; font-size:12px; color:var(--dim);}
+  .progress-head .side{font-size:14px; line-height:1.7; color:var(--dim);}
+  .week{display:flex; gap:6px; margin-top:16px;}
+  .week .day{display:flex; flex-direction:column; align-items:center;}
+  .week .dot{
+    width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:700; background:var(--surface2); color:var(--dim);
+  }
+  .week .dot.has{background:var(--green); color:#fff;}
+  .week .dow{margin-top:2px; font-size:11px; color:var(--dim);}
+  .empty{font-size:14px; line-height:1.7; color:var(--dim);}
+  ul.records{margin:0; padding:0; list-style:none;}
+  ul.records li{display:flex; align-items:flex-start; gap:12px; padding:12px 0; border-bottom:1px solid var(--border);}
+  ul.records li:last-child{border-bottom:0;}
+  .badge{margin-top:2px; flex-shrink:0; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; color:#fff;}
+  .rec-main{flex:1; min-width:0;}
+  .rec-title{margin:0; font-size:14px; font-weight:600;}
+  .rec-body{margin:2px 0 0; font-size:14px; color:var(--dim); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+  .rec-time{margin:2px 0 0; font-size:12px; color:var(--dim);}
+  .del{flex-shrink:0; border-radius:8px; padding:4px 8px; font-size:14px; color:var(--dim);}
+  #back{margin-bottom:12px; width:100%; flex-shrink:0; border-radius:999px; background:var(--accent); color:var(--on-accent); padding:12px; font-size:16px; font-weight:700;}
+  @media (max-height:640px){
+    h1{font-size:22px;}
+    #card-title{font-size:14px;}
+    .ratings button{padding:10px 4px;}
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="titles">
+      <h1 class="display" id="scale-name">A Dorian</h1>
+      <p class="subtitle" id="scale-sub"></p>
+    </div>
+    <div class="fresh"><b class="display" id="fresh-count">0</b><span>本週新句子</span></div>
+    <button type="button" class="pill-btn" id="open-popup">設定・紀錄</button>
+  </header>
+
+  <div id="degrees" aria-label="音級"></div>
+
+  <article id="card" aria-label="出題卡">
+    <div class="card-top">
+      <p id="card-kind"></p>
+      <p id="timer" aria-label="這張卡已練時間">00:00</p>
+    </div>
+    <p class="landing-label">落點目標（每小節第一拍）</p>
+    <div id="landing"></div>
+    <div class="card-body">
+      <p id="card-title"></p>
+      <p class="constraints-label">破舒適圈限制</p>
+      <ul id="constraints"></ul>
+      <p id="tip"></p>
+    </div>
+    <div class="card-actions">
+      <button type="button" id="play-landing">聽落點音</button>
+      <button type="button" id="redraw">換一張（不記錄）</button>
+    </div>
+    <div class="metro">
+      <button type="button" id="metro-toggle" aria-pressed="false">開節拍器</button>
+      <div id="beats" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <label class="bpm"><b id="bpm-label">84 BPM</b>
+        <input type="range" id="bpm" min="50" max="160" step="2" value="84" aria-label="節拍器速度 BPM" />
+      </label>
+    </div>
+  </article>
+
+  <div id="rating-zone">
+    <p id="notice">練完這張，點一個結果，下一張照它調整</p>
+    <div class="ratings">
+      <button type="button" data-rating="stuck" style="background:var(--red)">卡住</button>
+      <button type="button" data-rating="cliche" style="background:var(--accent)">順但老套</button>
+      <button type="button" data-rating="new" style="background:var(--green)">有新句子</button>
+    </div>
+  </div>
+</main>
+
+<div id="popup" role="dialog" aria-modal="true" aria-label="設定與紀錄">
+  <div class="sheet">
+    <div class="tabs" role="tablist" aria-label="設定與紀錄分頁">
+      <button type="button" role="tab" data-tab="scale">本週音階</button>
+      <button type="button" role="tab" data-tab="progress">本週進度</button>
+      <button type="button" role="tab" data-tab="records">練習紀錄</button>
+      <button type="button" id="close-popup" aria-label="關閉設定與紀錄">✕</button>
+    </div>
+    <div class="tab-body" id="tab-body"></div>
+    <button type="button" id="back">回到練習</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+var d = function(label, semi){ return {label:label, semi:semi}; };
+var SCALES = [
+  {id:"dorian", name:"Dorian", group:"老師清單", degrees:[d("1",0),d("2",2),d("♭3",3),d("4",5),d("5",7),d("6",9),d("♭7",10)], chordTones:["1","♭3","5","♭7"], char:"6", chord:"m7 / m9"},
+  {id:"melodic-minor", name:"Melodic Minor", group:"老師清單", degrees:[d("1",0),d("2",2),d("♭3",3),d("4",5),d("5",7),d("6",9),d("7",11)], chordTones:["1","♭3","5","7"], char:"6", chord:"mMaj7"},
+  {id:"altered", name:"Altered", group:"Melodic Minor 衍生", degrees:[d("1",0),d("♭9",1),d("♯9",3),d("3",4),d("♭5",6),d("♯5",8),d("♭7",10)], chordTones:["1","3","♭7"], char:"♭9", chord:"7alt"},
+  {id:"lydian-dominant", name:"Lydian Dominant", group:"Melodic Minor 衍生", degrees:[d("1",0),d("2",2),d("3",4),d("♯4",6),d("5",7),d("6",9),d("♭7",10)], chordTones:["1","3","5","♭7"], char:"♯4", chord:"7♯11"},
+  {id:"major-pentatonic", name:"Major Pentatonic", group:"老師清單", degrees:[d("1",0),d("2",2),d("3",4),d("5",7),d("6",9)], chordTones:["1","3","5"], char:"6", chord:"maj / 6"},
+  {id:"minor-pentatonic", name:"Minor Pentatonic", group:"老師清單", degrees:[d("1",0),d("♭3",3),d("4",5),d("5",7),d("♭7",10)], chordTones:["1","♭3","5","♭7"], char:"♭3", chord:"m7"},
+  {id:"lydian", name:"Lydian", group:"老師清單", degrees:[d("1",0),d("2",2),d("3",4),d("♯4",6),d("5",7),d("6",9),d("7",11)], chordTones:["1","3","5","7"], char:"♯4", chord:"maj7♯11"},
+  {id:"mixolydian", name:"Mixolydian", group:"老師清單", degrees:[d("1",0),d("2",2),d("3",4),d("4",5),d("5",7),d("6",9),d("♭7",10)], chordTones:["1","3","5","♭7"], char:"♭7", chord:"7 / 9"},
+  {id:"harmonic-minor", name:"Harmonic Minor", group:"老師清單", degrees:[d("1",0),d("2",2),d("♭3",3),d("4",5),d("5",7),d("♭6",8),d("7",11)], chordTones:["1","♭3","5","7"], char:"♭6", chord:"mMaj7"},
+  {id:"phrygian-dominant", name:"Phrygian Dominant", group:"Harmonic Minor 衍生", degrees:[d("1",0),d("♭2",1),d("3",4),d("4",5),d("5",7),d("♭6",8),d("♭7",10)], chordTones:["1","3","5","♭7"], char:"♭2", chord:"7♭9"},
+  {id:"whole-tone", name:"Whole Tone", group:"Bonus", degrees:[d("1",0),d("2",2),d("3",4),d("♯4",6),d("♯5",8),d("♭7",10)], chordTones:["1","3","♯5","♭7"], char:"♯5", chord:"7♯5"},
+  {id:"dom-dim", name:"Dom Dim", group:"Bonus", degrees:[d("1",0),d("♭2",1),d("♭3",3),d("3",4),d("♯4",6),d("5",7),d("6",9),d("♭7",10)], chordTones:["1","3","5","♭7"], char:"♭2", chord:"7♭9"}
+];
+var ROOTS = ["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+var ROOT_PC = {"C":0,"C♯":1,"D":2,"E♭":3,"E":4,"F":5,"F♯":6,"G":7,"A♭":8,"A":9,"B♭":10,"B":11};
+var RATING_META = {
+  stuck:{label:"卡住", color:"var(--red)"},
+  cliche:{label:"順但老套", color:"var(--accent)"},
+  "new":{label:"有新句子", color:"var(--green)"}
+};
+var STORE_KEY = "scale-practice-card-v1";
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(arr){
+  var a = arr.slice();
+  for (var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+
+function generateCard(scale, difficulty, avoidKind){
+  var labels = scale.degrees.map(function(x){return x.label;});
+  var nonRoot = labels.filter(function(l){return l!=="1";});
+  var grouping = difficulty>=3 ? pick([3,5]) : 3;
+  var stringSets = difficulty<=1 ? ["不限弦組","1–4 弦","3–6 弦"]
+    : difficulty===2 ? ["1–3 弦","2–4 弦","3–5 弦","4–6 弦"]
+    : ["1–3 弦","2–4 弦","1–2 弦","5–6 弦","3–4 弦"];
+  var strings = pick(stringSets);
+  var extraPool = [
+    "禁止從 root 開始","每句至少一次四度以上的跳進","連續級進不超過四個音",
+    "中途換一次把位","第一句從高音區開始","不准重複上一句的開頭",
+    "從第二拍後半切分進句","句尾停住，不要滑回 root"
+  ];
+  var extraCount = Math.min(3, Math.max(0, difficulty-1));
+  var extras = shuffle(extraPool).slice(0, extraCount);
+  var kinds = ["sequence","leap","twobar","limit","pattern","call"];
+  var kind = pick(kinds);
+  if (kind===avoidKind) kind = pick(kinds.filter(function(k){return k!==avoidKind;}));
+  if (kind==="sequence"){
+    return {kind:"落點序列",
+      title:"Grouping "+grouping+"，每組第一個音依序落在下面四個音級。落錯就停下來重來那一組，不要整段重爬。",
+      landing:shuffle(scale.chordTones).slice(0,4),
+      constraints:["限 "+strings, "grouping "+grouping].concat(extras),
+      tip:"耳朵檢查：每組第一個音，是不是你預期的那個顏色？"};
+  }
+  if (kind==="leap"){
+    var from = pick(nonRoot);
+    var to = pick(scale.chordTones.filter(function(l){return l!==from;}).concat([scale.char]));
+    return {kind:"跳進落點",
+      title:"從 "+from+" 跳進到 "+to+"，"+to+" 要落在小節第一拍。跳之前先在心裡唱出 "+to+"，再下手；第二次換一個八度再來。",
+      landing:[to],
+      constraints:["限 "+strings, "跳進前不准先試音"].concat(extras),
+      tip:"耳朵檢查：落下去的那一瞬間，是不是 "+to+" 的感覺，而不是「大概在附近」。"};
+  }
+  if (kind==="twobar"){
+    return {kind:"兩小節一句",
+      title:"兩小節一句：第一小節自由走，第二小節第一拍落在 "+scale.char+" 並停住兩拍，聽 "+scale.name+" 的顏色。",
+      landing:[scale.char],
+      constraints:["限 "+strings, "停住時不准加裝飾音"].concat(extras),
+      tip:"耳朵檢查：停在 "+scale.char+" 上，"+scale.name+" 的味道有沒有出來？"};
+  }
+  if (kind==="limit"){
+    var target = pick(scale.chordTones.filter(function(l){return l!=="1";}).concat([scale.char]));
+    return {kind:"限制句",
+      title:"彈四小節，每句第一拍落在 "+target+"，句尾不要回到 root。手指想走最順的那條路時，偏偏繞開它。",
+      landing:[target],
+      constraints:["限 "+strings, "禁止從 root 開始"].concat(extras.filter(function(e){return e!=="禁止從 root 開始";})),
+      tip:"耳朵檢查：每句開頭是不是同一個落點？句尾是不是忍住沒回 root？"};
+  }
+  if (kind==="pattern"){
+    var pattern = pick([[0,1,2,4],[0,2,1,3],[0,1,3,2],[0,3,2,1]]);
+    var patLabels = pattern.map(function(i){ return labels[i%labels.length]; });
+    var starts = [0,1,2,3].map(function(s){ return labels[(s+pattern[0])%labels.length]; });
+    return {kind:"模進落點",
+      title:"模進 "+patLabels.join("-")+"，每往上移一級重複一次，每組第一個音要對準第一拍，不要越爬越趕。",
+      landing:starts,
+      constraints:["限 "+strings, "grouping "+grouping].concat(extras),
+      tip:"耳朵檢查：模進往上移的時候，每組開頭的落點有沒有跟著移？"};
+  }
+  var ask = pick(nonRoot.filter(function(l){return l!==scale.char;}));
+  return {kind:"問答句",
+    title:"問答句：第一小節句尾停在 "+ask+"（問），第二小節第一拍落在 "+scale.char+" 回答。兩句的節奏要不一樣。",
+    landing:[ask, scale.char],
+    constraints:["限 "+strings, "回答那句比問句短"].concat(extras),
+    tip:"耳朵檢查："+ask+" 有沒有懸著的感覺？"+scale.char+" 落下去有沒有回答到？"};
+}
+
+/* ---------- state (localStorage) ---------- */
+var state = {scaleId:"dorian", root:"A", difficulty:2, bpm:84, records:[]};
+try {
+  var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+  if (saved && typeof saved==="object"){
+    if (SCALES.some(function(s){return s.id===saved.scaleId;})) state.scaleId = saved.scaleId;
+    if (ROOTS.indexOf(saved.root)>=0) state.root = saved.root;
+    if (saved.difficulty>=1 && saved.difficulty<=5) state.difficulty = saved.difficulty;
+    if (saved.bpm>=50 && saved.bpm<=160) state.bpm = saved.bpm;
+    if (Array.isArray(saved.records)) state.records = saved.records;
+  }
+} catch(e){}
+function save(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){}
+}
+function scale(){ return SCALES.filter(function(s){return s.id===state.scaleId;})[0] || SCALES[0]; }
+
+var card = null;
+var elapsed = 0;
+var popupTab = null;
+
+function $(id){ return document.getElementById(id); }
+
+function mondayOfWeek(now){
+  var d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var dow = (d0.getDay()+6)%7;
+  d0.setDate(d0.getDate()-dow);
+  return d0;
+}
+function weekStats(){
+  var monday = mondayOfWeek(new Date());
+  var week = state.records.filter(function(r){ return new Date(r.createdAt) >= monday; });
+  var perDay = [];
+  for (var i=0;i<7;i++){
+    var dayStart = new Date(monday); dayStart.setDate(monday.getDate()+i);
+    var dayEnd = new Date(dayStart); dayEnd.setDate(dayStart.getDate()+1);
+    perDay.push(week.filter(function(r){
+      var t = new Date(r.createdAt);
+      return r.rating==="new" && t>=dayStart && t<dayEnd;
+    }).length);
+  }
+  return {
+    total: week.length,
+    fresh: week.filter(function(r){return r.rating==="new";}).length,
+    stuck: week.filter(function(r){return r.rating==="stuck";}).length,
+    cliche: week.filter(function(r){return r.rating==="cliche";}).length,
+    perDay: perDay
+  };
+}
+
+function renderHeader(){
+  var s = scale();
+  $("scale-name").textContent = state.root + " " + s.name;
+  $("scale-sub").textContent = "適用 " + state.root + s.chord + " · 特徵音 " + s.char + " · Lv" + state.difficulty;
+  $("fresh-count").textContent = weekStats().fresh;
+  $("degrees").setAttribute("aria-label", s.name + " 音級");
+  $("degrees").innerHTML = s.degrees.map(function(deg){
+    var isChar = deg.label===s.char;
+    return '<span class="'+(isChar?"char":"")+'">'+esc(deg.label)+(isChar?" 特徵":"")+"</span>";
+  }).join("");
+}
+
+function landingFontSize(n){
+  if (n<=1) return "clamp(44px,15vw,60px)";
+  if (n===2) return "clamp(40px,14vw,56px)";
+  if (n===3) return "clamp(34px,12vw,50px)";
+  return "clamp(26px,9vw,40px)";
+}
+function renderCard(){
+  $("card-kind").textContent = card.kind;
+  var fs = landingFontSize(card.landing.length);
+  $("landing").innerHTML = card.landing.map(function(label,i){
+    return (i>0 ? '<span class="arrow">→</span>' : "") +
+      '<span class="deg display" style="font-size:'+fs+'">'+esc(label)+"</span>";
+  }).join("");
+  $("card-title").textContent = card.title;
+  $("constraints").innerHTML = card.constraints.map(function(c){ return "<li>"+esc(c)+"</li>"; }).join("");
+  $("tip").textContent = card.tip;
+  renderTimer();
+}
+function renderTimer(){
+  var mm = String(Math.floor(elapsed/60)).padStart(2,"0");
+  var ss = String(elapsed%60).padStart(2,"0");
+  $("timer").textContent = mm+":"+ss;
+  $("timer").setAttribute("aria-label", "這張卡已練 "+mm+" 分 "+ss+" 秒");
+}
+function setNotice(msg, cls){
+  var n = $("notice");
+  n.textContent = msg;
+  n.className = cls || "";
+  if (cls==="err") n.setAttribute("role","alert");
+  else if (cls==="good") n.setAttribute("role","status");
+  else n.removeAttribute("role");
+}
+function newCard(difficulty, avoidKind){
+  card = generateCard(scale(), difficulty, avoidKind);
+  elapsed = 0;
+  renderCard();
+}
+
+setInterval(function(){
+  if (popupTab!==null) return; /* 開 popup 時計時暫停，關閉後接續 */
+  elapsed++;
+  renderTimer();
+}, 1000);
+
+/* ---------- rating ---------- */
+document.querySelectorAll(".ratings button").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var rating = btn.getAttribute("data-rating");
+    var s = scale();
+    var next = rating==="stuck" ? Math.max(1, state.difficulty-1)
+      : rating==="cliche" ? Math.min(5, state.difficulty+1)
+      : state.difficulty;
+    var msg = rating==="stuck"
+      ? (next<state.difficulty ? "下一張降一級難度，先把落點聽準再說。" : "已經是最輕的難度，下一張換個限制再試一次。")
+      : rating==="cliche"
+        ? (next>state.difficulty ? "太順了就是老套的警訊，下一張加一級難度逼你繞路。" : "已是最高難度，下一張換更刁的限制。")
+        : "新句子入袋。難度維持，下一張換個限制看能不能再挖一句。";
+    state.records.unshift({
+      id: Date.now(),
+      scaleId: s.id, root: state.root,
+      cardTitle: state.root+" "+s.name+" · "+card.kind,
+      cardBody: card.title+"（"+card.constraints.join("、")+"）",
+      landing: card.landing.join(" → "),
+      rating: rating, difficulty: state.difficulty,
+      createdAt: new Date().toISOString()
+    });
+    state.difficulty = next;
+    save();
+    setNotice(msg, "good");
+    renderHeader();
+    newCard(next, card.kind);
+  });
+});
+$("redraw").addEventListener("click", function(){
+  setNotice("練完這張，點一個結果，下一張照它調整", "");
+  newCard(state.difficulty, card.kind);
+});
+
+/* ---------- audio: landing notes + metronome ---------- */
+var audioCtx = null;
+function getAudio(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state==="suspended") audioCtx.resume();
+  return audioCtx;
+}
+function playNote(ctx, midi, at, dur){
+  dur = dur || 0.9;
+  var osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = 440 * Math.pow(2, (midi-69)/12);
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(0.22, at+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, at+dur);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(at); osc.stop(at+dur);
+}
+$("play-landing").addEventListener("click", function(){
+  var ctx = getAudio();
+  var rootMidi = 57 + (ROOT_PC[state.root] || 0);
+  var t0 = ctx.currentTime + 0.05;
+  playNote(ctx, rootMidi, t0, 1.1);
+  card.landing.forEach(function(label, i){
+    var deg = scale().degrees.filter(function(x){return x.label===label;})[0];
+    if (deg) playNote(ctx, rootMidi + deg.semi + 12, t0 + 0.85 + i*0.7);
+  });
+});
+
+var metroOn = false, metroTimer = null, beatCount = 0;
+function metroClick(){
+  var ctx = getAudio();
+  var osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.frequency.value = beatCount%4===0 ? 1568 : 1046; /* 第一拍重音 */
+  gain.gain.setValueAtTime(0.18, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.07);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime+0.08);
+  var dots = $("beats").children;
+  for (var i=0;i<4;i++){
+    dots[i].className = i===beatCount%4 ? (i===0 ? "active first" : "active") : "";
+  }
+  beatCount++;
+}
+function startMetro(){
+  stopMetroTimer();
+  beatCount = 0;
+  metroClick();
+  metroTimer = setInterval(metroClick, 60/state.bpm*1000);
+}
+function stopMetroTimer(){ if (metroTimer){ clearInterval(metroTimer); metroTimer = null; } }
+$("metro-toggle").addEventListener("click", function(){
+  metroOn = !metroOn;
+  this.textContent = metroOn ? "停節拍器" : "開節拍器";
+  this.className = metroOn ? "on" : "";
+  this.setAttribute("aria-pressed", metroOn ? "true" : "false");
+  if (metroOn) startMetro();
+  else {
+    stopMetroTimer();
+    var dots = $("beats").children;
+    for (var i=0;i<4;i++) dots[i].className = "";
+  }
+});
+$("bpm").value = state.bpm;
+$("bpm-label").textContent = state.bpm + " BPM";
+$("bpm").addEventListener("input", function(){
+  state.bpm = Number(this.value);
+  $("bpm-label").textContent = state.bpm + " BPM";
+  save();
+  if (metroOn) startMetro();
+});
+
+/* ---------- popup ---------- */
+function openPopup(tab){
+  popupTab = tab;
+  $("popup").className = "open";
+  renderPopup();
+}
+function closePopup(){
+  popupTab = null;
+  $("popup").className = "";
+}
+$("open-popup").addEventListener("click", function(){ openPopup("scale"); });
+$("close-popup").addEventListener("click", closePopup);
+$("back").addEventListener("click", closePopup);
+$("popup").addEventListener("click", function(e){ if (e.target===this) closePopup(); });
+document.querySelectorAll(".tabs button[data-tab]").forEach(function(btn){
+  btn.addEventListener("click", function(){ popupTab = btn.getAttribute("data-tab"); renderPopup(); });
+});
+document.addEventListener("keydown", function(e){ if (e.key==="Escape" && popupTab!==null) closePopup(); });
+
+function renderPopup(){
+  document.querySelectorAll(".tabs button[data-tab]").forEach(function(btn){
+    btn.setAttribute("aria-selected", btn.getAttribute("data-tab")===popupTab ? "true" : "false");
+  });
+  var body = $("tab-body");
+  if (popupTab==="scale"){
+    var groups = [];
+    SCALES.forEach(function(s){ if (groups.indexOf(s.group)<0) groups.push(s.group); });
+    var html = '<section aria-label="選擇本週音階"><h2>根音</h2><div class="chips">' +
+      ROOTS.map(function(r){
+        return '<button type="button" data-root="'+esc(r)+'" aria-pressed="'+(state.root===r)+'">'+esc(r)+"</button>";
+      }).join("") + "</div>";
+    groups.forEach(function(g){
+      html += '<h2 class="dim">'+esc(g)+'</h2><div class="chips">' +
+        SCALES.filter(function(s){return s.group===g;}).map(function(s){
+          return '<button type="button" data-scale="'+esc(s.id)+'" aria-pressed="'+(state.scaleId===s.id)+'">'+esc(s.name)+"</button>";
+        }).join("") + "</div>";
+    });
+    html += '<div class="difficulty-row"><p>難度</p><div class="lvls" role="group" aria-label="難度等級">' +
+      [1,2,3,4,5].map(function(lv){
+        return '<button type="button" data-lv="'+lv+'" aria-label="難度 '+lv+'" aria-pressed="'+(state.difficulty===lv)+'" class="'+(lv<=state.difficulty?"on":"")+'">'+lv+"</button>";
+      }).join("") + '</div><p class="hint">評分也會自動調整</p></div>';
+    html += '<p class="note">清單照老師那張：Dorian、Melodic Minor 衍生的 Altered / Lydian Dominant、Major/minor Pentatonic、Lydian、Mixolydian、Harmonic Minor 衍生的 Phrygian Dominant，Bonus 是 Whole Tone 和 Dom Dim。</p></section>';
+    body.innerHTML = html;
+    body.querySelectorAll("[data-root]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        state.root = btn.getAttribute("data-root"); save();
+        renderHeader(); newCard(state.difficulty, card.kind); renderPopup();
+      });
+    });
+    body.querySelectorAll("[data-scale]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        state.scaleId = btn.getAttribute("data-scale"); save();
+        renderHeader(); newCard(state.difficulty, card.kind); renderPopup();
+      });
+    });
+    body.querySelectorAll("[data-lv]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        state.difficulty = Number(btn.getAttribute("data-lv")); save();
+        renderHeader(); newCard(state.difficulty, card.kind); renderPopup();
+      });
+    });
+  } else if (popupTab==="progress"){
+    var st = weekStats();
+    body.innerHTML = '<section aria-label="本週進度"><div class="progress-head">' +
+      '<div><div class="big display">'+st.fresh+'</div><div class="cap">本週新句子</div></div>' +
+      '<div class="side">已練 '+st.total+' 張<br>卡住 '+st.stuck+' · 順但老套 '+st.cliche+"</div></div>" +
+      '<div class="week" aria-label="週一到週日新句子數">' +
+      ["一","二","三","四","五","六","日"].map(function(day,i){
+        var n = st.perDay[i] || 0;
+        return '<span class="day"><span class="dot'+(n>0?" has":"")+'">'+(n>0?n:"·")+'</span><span class="dow">'+day+"</span></span>";
+      }).join("") + "</div></section>";
+  } else {
+    if (!state.records.length){
+      body.innerHTML = '<section aria-label="練習紀錄"><p class="empty">還沒有紀錄。拿起吉他照卡片彈，練完點「卡住／順但老套／有新句子」一個結果，就會開始累計，下一張也會照結果調整。</p></section>';
+    } else {
+      body.innerHTML = '<section aria-label="練習紀錄"><ul class="records">' +
+        state.records.slice(0,15).map(function(r){
+          var meta = RATING_META[r.rating] || RATING_META.stuck;
+          var when = new Date(r.createdAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+          return "<li>" +
+            '<span class="badge" style="background:'+meta.color+'">'+meta.label+"</span>" +
+            '<div class="rec-main"><p class="rec-title">'+esc(r.cardTitle)+" · 落點 "+esc(r.landing)+" · Lv"+esc(r.difficulty)+"</p>" +
+            '<p class="rec-body">'+esc(r.cardBody)+"</p>" +
+            '<p class="rec-time">'+esc(when)+"</p></div>" +
+            '<button type="button" class="del" data-del="'+esc(r.id)+'" aria-label="刪除這筆紀錄：'+esc(r.cardTitle)+'">刪除</button></li>';
+        }).join("") + "</ul></section>";
+      body.querySelectorAll("[data-del]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var id = btn.getAttribute("data-del");
+          state.records = state.records.filter(function(r){ return String(r.id)!==id; });
+          save(); renderHeader(); renderPopup();
+        });
+      });
+    }
+  }
+}
+
+/* ---------- init ---------- */
+renderHeader();
+newCard(state.difficulty);
+</script>
+</body>
+</html>

@@ -1,0 +1,1776 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>音程練習</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef1f4;
+        --panel: #ffffff;
+        --panel-2: #e4e9ee;
+        --ink: #15222e;
+        --ink-2: #55636f;
+        --line: #d3dbe2;
+        --amber: #d98a1f;
+        --amber-soft: #fbeed3;
+        --teal: #0d7a85;
+        --teal-soft: #d9eef0;
+        --good: #177a46;
+        --good-soft: #dcf0e4;
+        --bad: #bf3838;
+        --bad-soft: #f9e0e0;
+        --mic: #c93a3a;
+        --staff: rgba(21, 34, 46, 0.055);
+        --shadow: 0 10px 30px rgba(21, 34, 46, 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c131b;
+          --panel: #16212d;
+          --panel-2: #1e2c3b;
+          --ink: #e9eff4;
+          --ink-2: #9db0bf;
+          --line: #2a3a49;
+          --amber: #eba63f;
+          --amber-soft: #3a2c14;
+          --teal: #3fb6c2;
+          --teal-soft: #14333a;
+          --good: #4cc483;
+          --good-soft: #153325;
+          --bad: #f08080;
+          --bad-soft: #3a1d1d;
+          --mic: #f06060;
+          --staff: rgba(233, 239, 244, 0.05);
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0; padding-bottom: 0;
+        height: 100dvh; overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        line-height: 1.55;
+      }
+      /* 一屏版面：所有練習控制都在 100dvh 內，不捲動。
+         只有橫向等極矮畫面才退回可捲動，避免內容被切掉。 */
+      main {
+        height: 100dvh; max-width: 880px; margin: 0 auto;
+        padding: 10px 12px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: flex; flex-direction: column; gap: 8px;
+      }
+      @media (max-height: 540px) {
+        body { overflow: auto; }
+        main { height: auto; min-height: 100dvh; }
+      }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      button:disabled { cursor: default; opacity: 0.45; }
+      :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+      /* ---------- top bar: 題型 + 更多 ---------- */
+      .topbar { display: flex; gap: 8px; align-items: stretch; flex: none; }
+      .segmented {
+        display: flex; flex-wrap: nowrap; gap: 4px;
+        background: var(--panel-2); border: 1px solid var(--line);
+        border-radius: 999px; padding: 4px;
+      }
+      .topbar .segmented { flex: 1; min-width: 0; }
+      .segmented button {
+        flex: 1; min-width: 0; white-space: nowrap;
+        border: 0; background: transparent; border-radius: 999px;
+        padding: 7px 6px; font-weight: 700; font-size: 0.94rem; color: var(--ink-2);
+        min-height: 38px;
+      }
+      .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      .more-btn {
+        flex: none; border: 1px solid var(--line); background: var(--panel);
+        border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 0.94rem;
+        white-space: nowrap; min-height: 46px;
+      }
+
+      /* ---------- stats strip ---------- */
+      .stats {
+        flex: none; display: flex; justify-content: space-between; gap: 6px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+        padding: 6px 14px;
+      }
+      .stat { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+      .stat .cap { font-size: 0.8rem; color: var(--ink-2); font-weight: 700; }
+      .stat .num { font-size: 1.08rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.25; }
+
+      /* ---------- stage ---------- */
+      .stage {
+        position: relative; overflow: hidden;
+        flex: 1 1 auto; min-height: min-content;
+        display: flex; flex-direction: column;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 24px;
+        box-shadow: var(--shadow);
+        padding: 12px 14px;
+      }
+      .stage::before {
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--staff) 26px 27px);
+      }
+      .stage > * { position: relative; }
+
+      /* ---------- 半音擂台 ---------- */
+      .arena-bar { flex: none; margin: 0 auto 8px; width: 100%; max-width: 620px; }
+      .arena-meta {
+        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        margin-bottom: 8px; min-height: 1.6em;
+      }
+      .arena-title { font-weight: 900; white-space: nowrap; font-size: 0.96rem; }
+      .arena-progress {
+        font-size: 0.82rem; font-weight: 700; color: var(--ink-2); white-space: nowrap;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px;
+      }
+      .arena-chips { display: flex; justify-content: center; gap: 8px; flex-wrap: nowrap; }
+      .arena-chip {
+        border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 13px;
+        font-weight: 900; font-size: 0.95rem; min-height: 36px; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 6px;
+        transition: border-color 0.2s, background 0.2s, transform 0.2s;
+      }
+      .arena-chip.good { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+      .arena-chip.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+      .arena-chip.skipped { color: var(--ink-2); }
+      .arena-chip.playing {
+        background: var(--amber-soft); border-color: var(--amber); color: var(--ink);
+        box-shadow: 0 0 0 4px var(--amber-soft); transform: scale(1.05);
+      }
+      .discs {
+        flex: 1 1 auto; min-height: 0;
+        display: flex; align-items: center; justify-content: center; gap: clamp(8px, 3.5vw, 34px);
+      }
+      .disc {
+        width: clamp(72px, min(32vw, 17dvh), 152px);
+        height: clamp(72px, min(32vw, 17dvh), 152px);
+        flex: none;
+        border-radius: 50%; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 0;
+        border: 2px solid var(--line); background: var(--panel);
+        transition: border-color 0.25s, background 0.25s, transform 0.25s;
+      }
+      .stage.arena-on .disc {
+        width: clamp(62px, min(27vw, 13dvh), 116px);
+        height: clamp(62px, min(27vw, 13dvh), 116px);
+      }
+      .disc .note { font-size: clamp(1.7rem, 7.5vw, 2.7rem); font-weight: 900; line-height: 1.1; }
+      .disc .sub { font-size: 0.78rem; color: var(--ink-2); font-weight: 700; }
+      .disc.root { border-color: var(--amber); background: var(--amber-soft); }
+      .disc.target { border-color: var(--teal); background: var(--teal-soft); }
+      .disc.unknown { border-style: dashed; background: transparent; }
+      .disc.unknown .note { color: var(--ink-2); font-weight: 500; }
+      .disc.sounding { transform: scale(1.06); }
+      .disc.root.sounding { box-shadow: 0 0 0 8px var(--amber-soft); }
+      .disc.target.sounding { box-shadow: 0 0 0 8px var(--teal-soft); }
+      .between { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; }
+      .between .arrow { font-size: 1.4rem; font-weight: 900; color: var(--ink-2); line-height: 1; }
+      .wave { display: flex; align-items: center; gap: 3px; height: 24px; }
+      .wave span { width: 4px; height: 6px; border-radius: 2px; background: var(--ink-2); opacity: 0.35; }
+      .wave.playing span { opacity: 1; background: var(--amber); animation: bounce 0.7s ease-in-out infinite; }
+      .wave.playing span:nth-child(2) { animation-delay: 0.1s; }
+      .wave.playing span:nth-child(3) { animation-delay: 0.2s; }
+      .wave.playing span:nth-child(4) { animation-delay: 0.3s; }
+      .wave.playing span:nth-child(5) { animation-delay: 0.4s; }
+      @keyframes bounce { 0%, 100% { height: 6px; } 50% { height: 22px; } }
+
+      .ladder { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; gap: 5px; margin: 8px auto 2px; width: 100%; max-width: 520px; height: 11px; }
+      .ladder i {
+        width: 11px; height: 11px; flex: 0 1 11px; min-width: 4px; border-radius: 50%;
+        border: 1.5px solid var(--line); background: transparent; display: block;
+      }
+      .ladder i.on { background: var(--amber); border-color: var(--amber); }
+      .ladder i.end { background: var(--teal); border-color: var(--teal); }
+      .ladder-cap { flex: none; text-align: center; font-size: 0.82rem; color: var(--ink-2); line-height: 1.35; min-height: 1.35em; font-weight: 700; }
+
+      /* 回饋框固定高度，答完出現答案時不推擠下方按鈕 */
+      .feedback {
+        flex: none; margin: 8px auto 0; width: 100%; max-width: 620px; text-align: center;
+        border-radius: 14px; padding: 8px 14px; font-size: 1.02rem;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        height: clamp(76px, 12dvh, 102px); overflow: hidden;
+        border: 1.5px dashed var(--line); color: var(--ink-2);
+      }
+      .feedback.show { border-color: transparent; }
+      .feedback.good { background: var(--good-soft); color: var(--good); }
+      .feedback.bad { background: var(--bad-soft); color: var(--bad); }
+      .feedback.contrast { background: var(--amber-soft); color: var(--ink); }
+      .feedback .placeholder { font-size: 0.95rem; }
+      .feedback .big { font-size: clamp(1.15rem, 5.5vw, 1.4rem); font-weight: 900; display: block; line-height: 1.3; white-space: nowrap; }
+      .feedback .detail { color: var(--ink); font-size: clamp(0.86rem, 3.8vw, 0.96rem); line-height: 1.45; }
+
+      /* ---------- voice / actions ---------- */
+      .voice-row {
+        flex: none;
+        display: grid; grid-template-columns: auto 1fr auto;
+        grid-template-areas: "mic status timer" "heard heard heard";
+        column-gap: 12px; row-gap: 1px; align-items: center; margin-top: 8px;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 8px 12px;
+      }
+      .mic-btn {
+        grid-area: mic; align-self: center;
+        flex: none; width: 50px; height: 50px; border-radius: 50%;
+        border: 2px solid var(--line); background: var(--panel); color: var(--ink-2);
+        display: flex; align-items: center; justify-content: center; position: relative;
+      }
+      .mic-btn svg { width: 24px; height: 24px; }
+      .mic-btn.listening { border-color: var(--mic); color: var(--mic); }
+      .mic-btn.listening::after {
+        content: ""; position: absolute; inset: -2px; border-radius: 50%;
+        border: 2px solid var(--mic); animation: pulse 1.4s ease-out infinite;
+      }
+      @keyframes pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(1.35); opacity: 0; } }
+      .voice-status {
+        grid-area: status; min-width: 0; font-weight: 900; font-size: 1rem;
+        line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .voice-heard {
+        grid-area: heard; min-width: 0; color: var(--ink-2); font-size: 0.88rem;
+        line-height: 1.45; min-height: 1.45em;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .timer { grid-area: timer; align-self: center; text-align: right; min-width: 50px; }
+      .timer .num { font-size: 1.35rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+      .timer .cap { font-size: 0.72rem; color: var(--ink-2); font-weight: 700; }
+
+      .actions { flex: none; display: flex; gap: 8px; flex-wrap: nowrap; }
+      .btn {
+        border: 1px solid var(--line); background: var(--panel); border-radius: 14px;
+        padding: 10px 14px; font-weight: 700; font-size: 1rem; white-space: nowrap;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+      }
+      .btn svg { width: 19px; height: 19px; flex: none; }
+      .btn.primary { background: var(--amber); border-color: var(--amber); color: #23180a; font-weight: 900; flex: 1 1 auto; min-width: 100px; font-size: 1.08rem; }
+      .btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .btn:active { transform: translateY(1px); }
+      @media (max-width: 560px) {
+        .btn { padding: 10px 10px; font-size: 0.94rem; }
+        .btn svg { display: none; }
+        .btn.primary { font-size: 1.02rem; }
+        .segmented button, .more-btn { font-size: 0.9rem; }
+        .more-btn { padding: 7px 11px; }
+      }
+
+      /* ---------- answer buttons: 高度依題數，矮畫面自動縮 ---------- */
+      .answers {
+        flex: 1 1 auto; min-height: 0;
+        height: calc(var(--ans-rows, 2) * var(--ans-row-h, 54px) + (var(--ans-rows, 2) - 1) * 8px);
+        max-height: calc(var(--ans-rows, 2) * 76px + (var(--ans-rows, 2) - 1) * 8px);
+        display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 8px;
+      }
+      .answers[data-cols="3"] { grid-template-columns: repeat(3, 1fr); }
+      @media (min-width: 720px) {
+        .answers[data-cols="4"] {
+          grid-template-columns: repeat(6, 1fr);
+          height: calc(var(--ans-rows-lg, 2) * var(--ans-row-h, 54px) + (var(--ans-rows-lg, 2) - 1) * 8px);
+          max-height: calc(var(--ans-rows-lg, 2) * 76px + (var(--ans-rows-lg, 2) - 1) * 8px);
+        }
+      }
+      .answers button {
+        border: 1px solid var(--line); background: var(--panel); border-radius: 12px;
+        padding: 4px; font-weight: 700; font-size: 1rem; line-height: 1.25; min-height: 0;
+      }
+      .answers.many button { font-size: 0.94rem; }
+      .answers button.long-label { font-size: 0.84rem; }
+      .answers button:active { background: var(--panel-2); }
+      .answers button.right { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+      .answers button.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+
+      /* ---------- popup sheet: 設定 / 對照表 / 弱點 / 說明 ---------- */
+      .sheet-overlay {
+        position: fixed; inset: 0; z-index: 50;
+        background: rgba(10, 18, 26, 0.45);
+        display: flex; align-items: flex-end; justify-content: center;
+      }
+      .sheet-overlay[hidden] { display: none; }
+      .sheet {
+        background: var(--bg); width: 100%; max-width: 680px; max-height: 90dvh;
+        border-radius: 22px 22px 0 0;
+        display: flex; flex-direction: column;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      @media (min-width: 720px) {
+        .sheet-overlay { align-items: center; padding: 20px; }
+        .sheet { border-radius: 22px; max-height: 86dvh; }
+      }
+      .sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
+      .sheet-tabs {
+        flex: 1; min-width: 0; display: flex; gap: 4px;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px;
+      }
+      .sheet-tabs button {
+        flex: 1; min-width: 0; white-space: nowrap;
+        border: 0; background: transparent; border-radius: 999px;
+        padding: 7px 4px; font-weight: 700; font-size: 0.94rem; color: var(--ink-2); min-height: 38px;
+      }
+      .sheet-tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+      .sheet-close {
+        flex: none; width: 42px; height: 42px; border-radius: 50%;
+        border: 1px solid var(--line); background: var(--panel); font-size: 1rem; line-height: 1;
+      }
+      .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px 22px; }
+      .sheet-panel h2 { font-size: 1.05rem; font-weight: 900; margin: 8px 0 6px; }
+      .panel-sub { color: var(--ink-2); font-size: 0.88rem; margin: 0 0 10px; }
+      .lead { margin: 4px 0 16px; font-size: 0.98rem; color: var(--ink-2); }
+      .lead strong { color: var(--ink); }
+      .setting-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+      .setting-label { width: 3.2em; flex: none; font-weight: 700; font-size: 0.92rem; color: var(--ink-2); }
+      .setting-row .segmented { flex: 1; min-width: 0; }
+      .hint { margin: 2px 0 6px; font-size: 0.9rem; color: var(--ink-2); min-height: 2.8em; }
+
+      .ref-list { display: grid; gap: 2px; }
+      .ref-item {
+        display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+        border: 0; background: transparent; border-radius: 10px; padding: 9px 8px; min-height: 44px;
+      }
+      .ref-item:hover, .ref-item:active { background: var(--panel-2); }
+      .ref-item .name { font-weight: 900; width: 7em; flex: none; }
+      .ref-item .ex { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+      .ref-item .semi { margin-left: auto; color: var(--ink-2); font-size: 0.88rem; flex: none; }
+      .ref-item svg { width: 18px; height: 18px; color: var(--amber); flex: none; }
+      .weak-empty { color: var(--ink-2); font-size: 0.95rem; margin: 4px 0 8px; }
+      .weak-row { padding: 5px 0; }
+      .weak-main { display: grid; grid-template-columns: 7em minmax(28px, 1fr) auto; align-items: center; gap: 10px; }
+      .weak-row .name { font-weight: 700; }
+      .weak-note { margin: 1px 0 3px; padding-left: calc(7rem + 10px); font-size: 0.86rem; color: var(--ink-2); }
+      .weak-note b { color: var(--bad); }
+      .weak-bar { height: 10px; border-radius: 5px; background: var(--panel-2); overflow: hidden; }
+      .weak-bar i { display: block; height: 100%; border-radius: 5px; background: var(--teal); }
+      .weak-bar i.mid { background: var(--amber); }
+      .weak-bar i.high { background: var(--bad); }
+      .weak-row .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 0.9rem; white-space: nowrap; }
+      .howto { color: var(--ink-2); font-size: 0.95rem; line-height: 1.75; margin: 0; }
+      .howto b { color: var(--ink); }
+      @media (prefers-reduced-motion: reduce) {
+        .wave.playing span, .mic-btn.listening::after { animation: none; }
+        .disc, .arena-chip { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="topbar">
+        <div class="segmented" id="modeSeg" role="group" aria-label="題型">
+          <button type="button" data-mode="ear" aria-pressed="true" aria-label="聽音辨音程">聽音</button>
+          <button type="button" data-mode="visual" aria-pressed="false" aria-label="看音名辨音程">看音名</button>
+          <button type="button" data-mode="arena" aria-pressed="false">半音擂台</button>
+        </div>
+        <button type="button" class="more-btn" id="moreBtn" aria-haspopup="dialog" aria-expanded="false">設定・弱點</button>
+      </div>
+
+      <section class="stats" aria-label="成績">
+        <div class="stat"><span class="cap">正確率</span><span class="num" id="statAcc">—</span></div>
+        <div class="stat"><span class="cap">連對</span><span class="num" id="statStreak">0</span></div>
+        <div class="stat"><span class="cap">平均</span><span class="num" id="statAvg">—</span></div>
+        <div class="stat"><span class="cap">已答</span><span class="num" id="statCount">0</span></div>
+      </section>
+
+      <section class="stage" id="stage" aria-label="題目">
+        <div class="arena-bar" id="arenaBar" hidden>
+          <div class="arena-meta">
+            <span class="arena-title" id="arenaTitle">半音擂台</span>
+            <span class="arena-progress" id="arenaProgress"></span>
+          </div>
+          <div class="arena-chips" id="arenaChips"></div>
+        </div>
+        <div class="discs">
+          <div class="disc unknown" id="discA"><span class="note" id="noteA">?</span><span class="sub" id="subA">第一個音</span></div>
+          <div class="between">
+            <span class="arrow" id="dirArrow" aria-hidden="true">→</span>
+            <div class="wave" id="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+          <div class="disc unknown" id="discB"><span class="note" id="noteB">?</span><span class="sub" id="subB">第二個音</span></div>
+        </div>
+        <div class="ladder" id="ladder" aria-hidden="true"></div>
+        <div class="ladder-cap" id="ladderCap"></div>
+        <div class="feedback" id="feedback" aria-live="polite"><span class="placeholder">答案會顯示在這裡</span></div>
+
+        <div class="voice-row">
+          <button type="button" class="mic-btn" id="micBtn" aria-pressed="true" aria-label="語音輸入開關">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          </button>
+          <div class="voice-status" id="voiceStatus">按開始，聽完說出音程</div>
+          <div class="timer"><div class="num" id="timerNum">0.0</div><div class="cap">秒</div></div>
+          <div class="voice-heard" id="voiceHeard">可說「大六度」，或說「重播」「不知道」。</div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button type="button" class="btn primary" id="mainBtn">開始練習</button>
+        <button type="button" class="btn" id="replayBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          <span id="replayLabel">重播</span>
+        </button>
+        <button type="button" class="btn" id="togetherBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+          一起聽
+        </button>
+        <button type="button" class="btn" id="autoBtn" aria-pressed="true">自動下一題</button>
+      </div>
+
+      <div class="answers" id="answers" aria-label="按鈕作答"></div>
+    </main>
+
+    <div class="sheet-overlay" id="sheetOverlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="設定、對照表、弱點與說明">
+        <div class="sheet-head">
+          <div class="sheet-tabs" id="sheetTabs" role="tablist" aria-label="更多內容">
+            <button type="button" role="tab" data-tab="settings" aria-selected="true">設定</button>
+            <button type="button" role="tab" data-tab="ref" aria-selected="false">對照表</button>
+            <button type="button" role="tab" data-tab="weak" aria-selected="false">弱點</button>
+            <button type="button" role="tab" data-tab="howto" aria-selected="false">說明</button>
+          </div>
+          <button type="button" class="sheet-close" id="sheetClose" aria-label="關閉">✕</button>
+        </div>
+        <div class="sheet-body">
+          <section class="sheet-panel" data-panel="settings" aria-label="練習設定">
+            <p class="lead">聽兩個音，<strong>馬上說出它們的音程</strong>——例如聽到 C 和 A，就回答「大六度」。不用先認音名，純粹練耳朵對距離的感覺。</p>
+            <div class="setting-row" id="diffRow">
+              <span class="setting-label">難度</span>
+              <div class="segmented" id="diffSeg" role="group" aria-label="難度">
+                <button type="button" data-diff="basic" aria-pressed="true">基礎</button>
+                <button type="button" data-diff="full" aria-pressed="false">完整</button>
+                <button type="button" data-diff="advanced" aria-pressed="false">進階</button>
+              </div>
+            </div>
+            <div class="setting-row" id="dirRow">
+              <span class="setting-label">方向</span>
+              <div class="segmented" id="dirSeg" role="group" aria-label="方向">
+                <button type="button" data-dir="up" aria-pressed="true">上行</button>
+                <button type="button" data-dir="down" aria-pressed="false">下行</button>
+                <button type="button" data-dir="mix" aria-pressed="false">混合</button>
+              </div>
+            </div>
+            <p class="hint" id="diffHint"></p>
+          </section>
+          <section class="sheet-panel" data-panel="ref" aria-label="音程對照表" hidden>
+            <h2>音程對照表</h2>
+            <p class="panel-sub">點一下，從 C 開始聽</p>
+            <div class="ref-list" id="refList"></div>
+          </section>
+          <section class="sheet-panel" data-panel="weak" aria-label="你的弱點" hidden>
+            <h2>你的弱點</h2>
+            <p class="panel-sub">錯誤率越高，越常出現</p>
+            <div id="weakList"><p class="weak-empty">還沒有作答紀錄。練幾題之後，這裡會列出你最容易聽錯的音程，和常答成哪個音程。</p></div>
+          </section>
+          <section class="sheet-panel" data-panel="howto" aria-label="怎麼練" hidden>
+            <h2>怎麼練</h2>
+            <p class="howto" id="howto"></p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* ================= 音程資料 ================= */
+      var LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+      var LETTER_BASE = [0, 2, 4, 5, 7, 9, 11]; // C D E F G A B 的半音位置
+      var NUMBER_BASE = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 8: 12, 9: 14, 10: 16, 11: 17, 12: 19, 13: 21, 14: 23, 15: 24 };
+      var PERFECT_NUMBERS = { 1: 1, 4: 1, 5: 1, 8: 1, 11: 1, 12: 1, 15: 1 };
+      var NUM_CN = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九", 10: "十", 11: "十一", 12: "十二", 13: "十三", 14: "十四", 15: "十五" };
+
+      function intervalName(quality, number) { return quality + NUM_CN[number] + "度"; }
+      function semitonesOf(quality, number) {
+        var base = NUMBER_BASE[number];
+        if (quality === "大" || quality === "完全") return base;
+        if (quality === "小") return base - 1;
+        if (quality === "增") return base + 1;
+        if (quality === "減") return base - (PERFECT_NUMBERS[number] ? 1 : 2);
+        return base;
+      }
+      // 半音數 -> 聽音模式的標準名稱（三全音兩種叫法都接受）
+      var SEMI_NAME = {
+        1: ["小", 2], 2: ["大", 2], 3: ["小", 3], 4: ["大", 3], 5: ["完全", 4],
+        6: ["增", 4], 7: ["完全", 5], 8: ["小", 6], 9: ["大", 6], 10: ["小", 7],
+        11: ["大", 7], 12: ["完全", 8],
+        13: ["小", 9], 14: ["大", 9], 15: ["小", 10], 16: ["大", 10], 17: ["完全", 11],
+        18: ["增", 11], 19: ["完全", 12], 20: ["小", 13], 21: ["大", 13],
+        22: ["小", 14], 23: ["大", 14], 24: ["完全", 15]
+      };
+      var TRITONE_ALT = { 6: ["減", 5], 18: ["減", 12] };
+
+      /* ================= 狀態 ================= */
+      var state = {
+        mode: "ear", diff: "basic", dir: "up",
+        started: false, phase: "ready", // ready | playing | answering | feedback
+        question: null, lastKey: null,
+        total: 0, correct: 0, streak: 0, bestStreak: 0,
+        reactions: [], perInterval: {},
+        answerStartAt: 0, timerId: null, autoNextId: null,
+        autoNext: true, voiceOn: true, voiceSupported: false, listening: false,
+        playToken: 0, playbackBusy: false,
+        arena: null, lastArenaGroupId: null,
+        sheetOpen: false, pendingNext: false, pendingBegin: false,
+        pendingResume: false, pausedElapsed: 0
+      };
+
+      /* ================= 半音擂台的對照組 ================= */
+      // 同一個起始音，連續出只差半音的音程；答完一組背靠背重播對照
+      var ARENA_GROUPS = [
+        { id: "thirds", title: "三度對決", semis: [3, 4] },
+        { id: "fourth-fifth", title: "四度・三全音・五度", semis: [5, 6, 7] },
+        { id: "sixths", title: "六度對決", semis: [8, 9] },
+        { id: "sevenths", title: "七度對決", semis: [10, 11] }
+      ];
+      function arenaLabel(semis) {
+        if (semis === 6) return "三全音";
+        var qn = SEMI_NAME[semis];
+        return intervalName(qn[0], qn[1]);
+      }
+
+      /* ================= DOM ================= */
+      function $(id) { return document.getElementById(id); }
+      var els = {
+        diffHint: $("diffHint"), diffRow: $("diffRow"), dirRow: $("dirRow"),
+        arenaBar: $("arenaBar"), arenaTitle: $("arenaTitle"),
+        arenaProgress: $("arenaProgress"), arenaChips: $("arenaChips"),
+        statAcc: $("statAcc"), statStreak: $("statStreak"), statAvg: $("statAvg"), statCount: $("statCount"),
+        discA: $("discA"), discB: $("discB"), noteA: $("noteA"), noteB: $("noteB"),
+        subA: $("subA"), subB: $("subB"), dirArrow: $("dirArrow"), wave: $("wave"),
+        ladder: $("ladder"), ladderCap: $("ladderCap"), feedback: $("feedback"),
+        micBtn: $("micBtn"), voiceStatus: $("voiceStatus"), voiceHeard: $("voiceHeard"),
+        timerNum: $("timerNum"), mainBtn: $("mainBtn"), replayBtn: $("replayBtn"), replayLabel: $("replayLabel"),
+        togetherBtn: $("togetherBtn"), autoBtn: $("autoBtn"),
+        answers: $("answers"), refList: $("refList"), weakList: $("weakList"), howto: $("howto"),
+        stage: $("stage"), moreBtn: $("moreBtn"), sheetOverlay: $("sheetOverlay"),
+        sheetClose: $("sheetClose"), sheetTabs: $("sheetTabs")
+      };
+
+      /* ================= 音訊（WebAudio 合成鋼琴音色） ================= */
+      var audioCtx = null, masterGain = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return false;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.9;
+          var comp = audioCtx.createDynamicsCompressor();
+          masterGain.connect(comp); comp.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return true;
+      }
+      function playTone(midi, startAt, dur, vol) {
+        var freq = 440 * Math.pow(2, (midi - 69) / 12);
+        var t = startAt;
+        var filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(Math.min(5200, freq * 7), t);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(700, freq * 2), t + dur);
+        var out = audioCtx.createGain();
+        out.gain.setValueAtTime(0, t);
+        out.gain.linearRampToValueAtTime(vol, t + 0.012);
+        out.gain.exponentialRampToValueAtTime(vol * 0.32, t + 0.35);
+        out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        filter.connect(out); out.connect(masterGain);
+        var partials = [[1, 1, "triangle"], [2, 0.42, "sine"], [3, 0.16, "sine"], [4, 0.07, "sine"]];
+        partials.forEach(function (p) {
+          var osc = audioCtx.createOscillator();
+          osc.type = p[2]; osc.frequency.value = freq * p[0];
+          var g = audioCtx.createGain(); g.gain.value = p[1];
+          osc.connect(g); g.connect(filter);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        });
+      }
+      // 依序播放兩個音；回傳播放結束的 Promise（以 setTimeout 對齊）
+      function playSequence(firstMidi, secondMidi, onFirst, onSecond) {
+        if (!ensureAudio()) return Promise.resolve();
+        var t0 = audioCtx.currentTime + 0.06;
+        var gap = 0.92, dur = 1.7;
+        playTone(firstMidi, t0, dur, 0.5);
+        playTone(secondMidi, t0 + gap, dur, 0.5);
+        return new Promise(function (resolve) {
+          setTimeout(function () { if (onFirst) onFirst(); }, 60);
+          setTimeout(function () { if (onSecond) onSecond(); }, 60 + gap * 1000);
+          setTimeout(resolve, 60 + gap * 1000 + 650);
+        });
+      }
+      function playTogether(a, b) {
+        if (!ensureAudio()) return Promise.resolve();
+        var t0 = audioCtx.currentTime + 0.06;
+        playTone(a, t0, 2.0, 0.42);
+        playTone(b, t0, 2.0, 0.42);
+        return new Promise(function (resolve) { setTimeout(resolve, 1150); });
+      }
+      function playEarcon(good) {
+        if (!ensureAudio()) return;
+        var t0 = audioCtx.currentTime + 0.03;
+        if (good) { playTone(76, t0, 0.7, 0.16); playTone(81, t0 + 0.13, 0.9, 0.16); }
+        else { playTone(55, t0, 0.8, 0.14); playTone(54, t0 + 0.18, 0.9, 0.14); }
+      }
+
+      /* ================= 出題 ================= */
+      function poolFor(mode, diff) {
+        // 回傳 [{quality, number, semis, label, key}]
+        var list = [];
+        function add(q, n, label) {
+          list.push({ quality: q, number: n, semis: semitonesOf(q, n), label: label || intervalName(q, n), key: q + n });
+        }
+        if (mode === "arena") {
+          [3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(function (s) {
+            var qn = SEMI_NAME[s];
+            list.push({ quality: qn[0], number: qn[1], semis: s, label: arenaLabel(s), key: "s" + s });
+          });
+          return list;
+        }
+        if (mode === "ear") {
+          var semis = diff === "basic" ? [2, 4, 5, 7, 9, 12]
+            : diff === "full" ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+            : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+          semis.forEach(function (s) {
+            var qn = SEMI_NAME[s];
+            var label = TRITONE_ALT[s] ? intervalName(qn[0], qn[1]) + "／" + intervalName(TRITONE_ALT[s][0], TRITONE_ALT[s][1]) : null;
+            list.push({ quality: qn[0], number: qn[1], semis: s, label: label || intervalName(qn[0], qn[1]), key: "s" + s });
+          });
+          return list;
+        }
+        // 看音名模式
+        if (diff === "basic") {
+          [["大", 2], ["大", 3], ["完全", 4], ["完全", 5], ["大", 6], ["完全", 8]].forEach(function (p) { add(p[0], p[1]); });
+        } else {
+          [[2], [3], [6], [7]].forEach(function (p) { add("小", p[0]); add("大", p[0]); });
+          add("完全", 4); add("增", 4); add("減", 5); add("完全", 5); add("完全", 8);
+          if (diff === "advanced") {
+            add("增", 2); add("減", 3); add("增", 3); add("減", 4);
+            add("增", 5); add("減", 6); add("增", 6); add("減", 7); add("減", 8);
+          }
+        }
+        list.sort(function (a, b) { return a.semis - b.semis || a.number - b.number; });
+        return list;
+      }
+
+      function pickWeighted(pool) {
+        var weights = pool.map(function (item) {
+          var rec = state.perInterval[item.key];
+          var w = 1;
+          if (rec && rec.seen >= 1) {
+            var acc = rec.correct / rec.seen;
+            w = 1 + (1 - acc) * 2.2; // 越常錯越常出現
+          }
+          if (item.key === state.lastKey) w *= 0.25; // 避免連續同一種
+          return w;
+        });
+        var sum = weights.reduce(function (a, b) { return a + b; }, 0);
+        var r = Math.random() * sum;
+        for (var i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
+        return pool[pool.length - 1];
+      }
+
+      function accSymbol(acc) { return acc === 1 ? "♯" : acc === -1 ? "♭" : ""; }
+      function isWeirdSpelling(letterIdx, acc) {
+        var L = LETTERS[letterIdx];
+        return (acc === 1 && (L === "E" || L === "B")) || (acc === -1 && (L === "F" || L === "C"));
+      }
+      // 依音程拼出兩個音名（根音、目標音），拼法符合樂理
+      function spellInterval(item, naturalOnly, rootMidiRange) {
+        for (var attempt = 0; attempt < 400; attempt++) {
+          var rootIdx = Math.floor(Math.random() * 7);
+          var rootAcc = naturalOnly ? 0 : (Math.random() < 0.62 ? 0 : (Math.random() < 0.5 ? 1 : -1));
+          if (isWeirdSpelling(rootIdx, rootAcc)) continue;
+          var steps = item.number - 1;
+          var targetIdx = (rootIdx + steps) % 7;
+          var octaveOff = Math.floor((rootIdx + steps) / 7);
+          var targetAcc = (LETTER_BASE[rootIdx] + rootAcc + item.semis) - (LETTER_BASE[targetIdx] + 12 * octaveOff);
+          if (naturalOnly ? targetAcc !== 0 : Math.abs(targetAcc) > 1) continue;
+          if (isWeirdSpelling(targetIdx, targetAcc)) continue;
+          var rootOctave = 3 + Math.floor(Math.random() * 2); // 3 或 4
+          var rootMidi = (rootOctave + 1) * 12 + LETTER_BASE[rootIdx] + rootAcc;
+          var targetMidi = rootMidi + item.semis;
+          if (rootMidi < rootMidiRange[0] || rootMidi > rootMidiRange[1] || targetMidi > 82) continue;
+          return {
+            root: { name: LETTERS[rootIdx] + accSymbol(rootAcc), octave: rootOctave, midi: rootMidi },
+            target: { name: LETTERS[targetIdx] + accSymbol(targetAcc), octave: rootOctave + octaveOff, midi: targetMidi }
+          };
+        }
+        // 保底：C 開始
+        var fb = spellFromC(item);
+        return fb;
+      }
+      function spellFromC(item) {
+        var steps = item.number - 1;
+        var targetIdx = steps % 7;
+        var octaveOff = Math.floor(steps / 7);
+        var targetAcc = item.semis - (LETTER_BASE[targetIdx] + 12 * octaveOff);
+        return {
+          root: { name: "C", octave: 4, midi: 60 },
+          target: { name: LETTERS[targetIdx] + accSymbol(targetAcc), octave: 4 + octaveOff, midi: 60 + item.semis }
+        };
+      }
+
+      function makeQuestion() {
+        var pool = poolFor(state.mode, state.diff);
+        var item = pickWeighted(pool);
+        // 三全音在聽音模式隨機用增四或減五拼法，兩種答案都算對
+        var spellItem = item;
+        if (state.mode === "ear" && TRITONE_ALT[item.semis] && Math.random() < 0.5) {
+          spellItem = { quality: TRITONE_ALT[item.semis][0], number: TRITONE_ALT[item.semis][1], semis: item.semis };
+        }
+        var naturalOnly = state.mode === "visual" && state.diff === "basic";
+        var range = item.semis > 12 ? [45, 57] : [50, 66];
+        var spelled = spellInterval(spellItem, naturalOnly, range);
+        var direction = "up";
+        if (state.mode === "ear") {
+          direction = state.dir === "mix" ? (Math.random() < 0.5 ? "up" : "down") : state.dir;
+        }
+        var first = direction === "up" ? spelled.root : spelled.target;
+        var second = direction === "up" ? spelled.target : spelled.root;
+        state.lastKey = item.key;
+        return {
+          item: item, direction: direction,
+          root: spelled.root, target: spelled.target, first: first, second: second,
+          answerName: intervalName(item.quality, item.number)
+        };
+      }
+
+      /* ================= 半音擂台出題 ================= */
+      function pickArenaGroup() {
+        var weights = ARENA_GROUPS.map(function (group) {
+          var miss = 0, seen = 0;
+          group.semis.forEach(function (s) {
+            var rec = state.perInterval["s" + s];
+            if (rec) { seen += rec.seen; miss += rec.seen - rec.correct; }
+          });
+          var w = seen ? 1 + (miss / seen) * 2.2 : 1; // 越常錯的對照組越常出現
+          if (group.id === state.lastArenaGroupId) w *= 0.3; // 避免連續同一組
+          return w;
+        });
+        var sum = weights.reduce(function (a, b) { return a + b; }, 0);
+        var r = Math.random() * sum;
+        for (var i = 0; i < ARENA_GROUPS.length; i++) {
+          r -= weights[i];
+          if (r <= 0) return ARENA_GROUPS[i];
+        }
+        return ARENA_GROUPS[ARENA_GROUPS.length - 1];
+      }
+      // 從擂台的起始音拼出某個半音距離的目標音（三全音挑拼法正常的那種）
+      function spellArenaTarget(root, semis) {
+        var options = semis === 6 ? [["增", 4], ["減", 5]] : [SEMI_NAME[semis]];
+        var fallback = null;
+        for (var i = 0; i < options.length; i++) {
+          var steps = options[i][1] - 1;
+          var targetIdx = (root.letterIdx + steps) % 7;
+          var octaveOff = Math.floor((root.letterIdx + steps) / 7);
+          var targetAcc = (LETTER_BASE[root.letterIdx] + root.acc + semis) -
+            (LETTER_BASE[targetIdx] + 12 * octaveOff);
+          var spelled = {
+            name: LETTERS[targetIdx] + accSymbol(targetAcc),
+            octave: root.octave + octaveOff,
+            midi: root.midi + semis
+          };
+          if (!fallback) fallback = spelled;
+          if (Math.abs(targetAcc) <= 1 && !isWeirdSpelling(targetIdx, targetAcc)) return spelled;
+        }
+        return fallback;
+      }
+      function arenaTargetOk(root, semis) {
+        var options = semis === 6 ? [["增", 4], ["減", 5]] : [SEMI_NAME[semis]];
+        return options.some(function (opt) {
+          var steps = opt[1] - 1;
+          var targetIdx = (root.letterIdx + steps) % 7;
+          var octaveOff = Math.floor((root.letterIdx + steps) / 7);
+          var targetAcc = (LETTER_BASE[root.letterIdx] + root.acc + semis) -
+            (LETTER_BASE[targetIdx] + 12 * octaveOff);
+          return Math.abs(targetAcc) <= 1 && !isWeirdSpelling(targetIdx, targetAcc);
+        });
+      }
+      // 挑一個起始音，讓這一組每個版本都能用正常拼法拼出來
+      function pickArenaRoot(group) {
+        var maxSemis = group.semis[group.semis.length - 1];
+        for (var attempt = 0; attempt < 400; attempt++) {
+          var letterIdx = Math.floor(Math.random() * 7);
+          var acc = Math.random() < 0.7 ? 0 : (Math.random() < 0.5 ? 1 : -1);
+          if (isWeirdSpelling(letterIdx, acc)) continue;
+          var octave = 3 + Math.floor(Math.random() * 2);
+          var midi = (octave + 1) * 12 + LETTER_BASE[letterIdx] + acc;
+          if (midi < 50 || midi > 62 || midi + maxSemis > 74) continue;
+          var root = {
+            name: LETTERS[letterIdx] + accSymbol(acc), octave: octave, midi: midi,
+            letterIdx: letterIdx, acc: acc
+          };
+          if (group.semis.every(function (s) { return arenaTargetOk(root, s); })) return root;
+        }
+        return { name: "C", octave: 4, midi: 60, letterIdx: 0, acc: 0 };
+      }
+      function startArenaGroup() {
+        var group = pickArenaGroup();
+        state.lastArenaGroupId = group.id;
+        var queue = group.semis.slice();
+        for (var i = queue.length - 1; i > 0; i--) { // 順序洗牌，不要先小後大可預測
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = queue[i]; queue[i] = queue[j]; queue[j] = tmp;
+        }
+        state.arena = {
+          group: group, queue: queue, idx: 0, root: pickArenaRoot(group),
+          results: [], complete: false,
+          contrastPlaying: false, contrastDone: false, contrastSemis: null
+        };
+        presentArenaQuestion();
+      }
+      function presentArenaQuestion() {
+        var arena = state.arena;
+        var semis = arena.queue[arena.idx];
+        var item = poolFor("arena").filter(function (it) { return it.semis === semis; })[0];
+        var target = spellArenaTarget(arena.root, semis);
+        state.lastKey = item.key;
+        presentQuestion({
+          item: item, direction: "up",
+          root: arena.root, target: target, first: arena.root, second: target,
+          answerName: arenaLabel(semis), arenaSemis: semis
+        });
+      }
+
+      /* ================= 語音辨識 ================= */
+      var recognition = null, shouldListen = false;
+      function initRecognition() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        state.voiceSupported = !!SR;
+        if (!SR) return;
+        recognition = new SR();
+        recognition.lang = "zh-TW";
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        recognition.maxAlternatives = 4;
+        recognition.onresult = function (ev) {
+          for (var i = ev.resultIndex; i < ev.results.length; i++) {
+            var res = ev.results[i];
+            var texts = [];
+            for (var j = 0; j < res.length; j++) texts.push(res[j].transcript);
+            if (!res.isFinal) {
+              // 麥克風整場開著，播放／揭曉時聽到的聲音不要顯示、也不要判定
+              if (state.phase === "answering" && !state.sheetOpen) {
+                els.voiceHeard.textContent = "聽到：" + texts[0].slice(0, 14) + "…";
+              }
+              continue;
+            }
+            handleTranscript(texts);
+          }
+        };
+        recognition.onerror = function (ev) {
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            state.voiceOn = false; state.voiceDenied = true; shouldListen = false;
+            els.micBtn.setAttribute("aria-pressed", "false");
+            setVoiceStatus("麥克風權限被拒絕", "在瀏覽器設定允許麥克風，或用按鈕作答。");
+            updateMicUI();
+          } else if (ev.error === "no-speech" || ev.error === "aborted") {
+            // 靜默重啟（onend 處理）
+          } else if (ev.error === "network") {
+            setVoiceStatus("語音辨識連線中斷", "稍等一下，或改用按鈕作答。");
+          }
+        };
+        recognition.onstart = function () {
+          state.listening = true;
+          updateMicUI();
+        };
+        recognition.onend = function () {
+          state.listening = false;
+          updateMicUI();
+          if (shouldListen && state.voiceOn && !state.sheetOpen &&
+              !state.playbackBusy && state.phase !== "playing" && state.phase !== "ready") {
+            setTimeout(function () { startListening(); }, 250);
+          }
+        };
+      }
+      function delay(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+      }
+      function startListening(attempt) {
+        if (!recognition || !state.voiceOn || state.listening) return;
+        try {
+          recognition.start();
+          state.listening = true;
+          updateMicUI();
+        } catch (e) {
+          // 上一個語音工作階段還在關閉中，稍等再試，不要讓麥克風就此死掉
+          if ((attempt || 0) < 3) {
+            setTimeout(function () {
+              if (shouldListen && state.voiceOn && !state.sheetOpen &&
+                  !state.playbackBusy && state.phase !== "playing") {
+                startListening((attempt || 0) + 1);
+              }
+            }, 400);
+          }
+        }
+      }
+      // 麥克風在整場練習保持開啟，不再每題開關：系統的開關提示聲
+      // （嘟嘟聲）網頁關不掉，只能靠不切換來避免它蓋掉題目播放。
+      // 只有使用者自己點麥克風圖示關閉時才真的停。
+      function stopListening() {
+        shouldListen = false;
+        if (recognition && state.listening) {
+          try { recognition.stop(); } catch (e) {}
+        }
+        updateMicUI();
+      }
+      function updateMicUI() {
+        els.micBtn.classList.toggle("listening", state.listening);
+        els.micBtn.setAttribute("aria-pressed", state.voiceOn ? "true" : "false");
+      }
+      function setVoiceStatus(status, heard) {
+        els.voiceStatus.textContent = status;
+        if (heard !== undefined) els.voiceHeard.textContent = heard;
+      }
+
+      /* ---- 中文音程口語解析 ---- */
+      var CN_DIGIT = { "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
+      function parseChineseNumber(s) {
+        if (/^\d+$/.test(s)) return parseInt(s, 10);
+        if (s === "十") return 10;
+        if (s.charAt(0) === "十") return 10 + (CN_DIGIT[s.charAt(1)] || 0);
+        if (s.length === 2 && s.charAt(1) === "十") return (CN_DIGIT[s.charAt(0)] || 0) * 10;
+        return CN_DIGIT[s] || null;
+      }
+      function normalizeTranscript(t) {
+        return t.replace(/[\s，。！？、,.!?]/g, "")
+          // 數字寫法：「大6度」（含全形數字「大６度」）也認
+          .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+          // 同音容錯（要在下面去掉「是」之前先處理「完全是度」）
+          .replace(/完全[無舞]/g, "完全五")   // 完全無度／完全舞度 → 完全五度
+          .replace(/完全是/g, "完全四")       // 完全是度 → 完全四度
+          .replace(/完全吧/g, "完全八")       // 完全吧度 → 完全八度
+          .replace(/[陸錄]/g, "六")           // 大陸度／大錄度／小陸度 → 大六度／小六度
+          .replace(/山/g, "三")               // 大山度／小山度 → 大三度／小三度
+          .replace(/氣/g, "七")               // 大氣度／小氣度 → 大七度／小七度
+          .replace(/[渡杜]/g, "度")
+          .replace(/達/g, "大").replace(/曉/g, "小")
+          .replace(/[醇唇]/g, "純").replace(/完權/g, "完全")
+          .replace(/曾/g, "增").replace(/[檢簡]/g, "減")
+          .replace(/是|這是|答案是|應該是|我覺得/g, "");
+      }
+      // 回傳 {type:"answer", quality, number} / {type:"command", cmd} / null
+      function parseTranscript(raw) {
+        var t = normalizeTranscript(raw);
+        if (!t) return null;
+        if (/重播|再聽|再放|再播/.test(t)) return { type: "command", cmd: "replay" };
+        if (/不知道|不會|放棄|投降/.test(t)) return { type: "command", cmd: "giveup" };
+        if (/下一組|換一組/.test(t)) return { type: "command", cmd: "nextgroup" };
+        if (/下一題|跳過|換一題/.test(t)) return { type: "command", cmd: "next" };
+        if (/三全音/.test(t)) return { type: "answer", quality: "三全音", number: 0 };
+        var m = t.match(/(大|小|完全|純|增|減)?(十[一二三四五]?|[一二兩三四五六七八九]|\d{1,2})度?/);
+        if (m) {
+          var number = parseChineseNumber(m[2]);
+          if (number && number >= 2 && number <= 15) {
+            var quality = m[1] || null;
+            if (quality === "純") quality = "完全";
+            return { type: "answer", quality: quality, number: number };
+          }
+        }
+        return null;
+      }
+      function handleTranscript(texts) {
+        if (state.phase !== "answering" || state.sheetOpen) return;
+        var parsed = null, heardText = texts[0];
+        for (var i = 0; i < texts.length; i++) {
+          var p = parseTranscript(texts[i]);
+          if (p) { parsed = p; heardText = texts[i]; break; }
+        }
+        if (!parsed) {
+          var shown = texts[0].length > 10 ? texts[0].slice(0, 10) + "…" : texts[0];
+          setVoiceStatus("請說出音程", "聽到「" + shown + "」，試著說像「大六度」這樣。");
+          return;
+        }
+        els.voiceHeard.textContent = "聽到你說：" + heardText.slice(0, 14);
+        if (parsed.type === "command") {
+          if (parsed.cmd === "replay") replayQuestion();
+          else if (parsed.cmd === "giveup") judge(null, true);
+          else if (parsed.cmd === "nextgroup") nextQuestion();
+          else if (parsed.cmd === "next") advanceQuestion();
+          return;
+        }
+        judge(parsed, false);
+      }
+
+      /* ================= 判定 ================= */
+      // 答錯時記下「答成了哪個音程」，弱點區才看得出是聽寬還是聽窄。
+      // 聽音／半音擂台以半音距離歸類：三全音說成增四度、減五度都算同一種；
+      // 看音名則保留原名稱，增四度和減五度的拼法差別正是要看的。
+      function mistakeOf(answer) {
+        if (answer.quality === "三全音") return { label: "三全音", semis: 6 };
+        if (!answer.quality) return { label: NUM_CN[answer.number] + "度", semis: null };
+        var semis = semitonesOf(answer.quality, answer.number);
+        if (state.mode === "visual") return { label: intervalName(answer.quality, answer.number), semis: semis };
+        if (semis === 6) return { label: "三全音", semis: semis };
+        var qn = SEMI_NAME[semis];
+        return { label: qn ? intervalName(qn[0], qn[1]) : intervalName(answer.quality, answer.number), semis: semis };
+      }
+      function judge(answer, gaveUp) {
+        if (state.phase !== "answering" || !state.question) return;
+        var q = state.question;
+        var item = q.item;
+        var correct = false;
+
+        if (!gaveUp && answer) {
+          if (answer.quality === "三全音") {
+            correct = !!TRITONE_ALT[item.semis];
+            if (!correct && state.mode === "visual") correct = false;
+          } else if (answer.quality === null) {
+            // 只說「幾度」：完全音程可接受；大/小/增/減要補說，不算錯
+            if (answer.number === item.number && item.quality !== "完全") {
+              setVoiceStatus("再說完整一點", "要連大／小／完全／增／減一起說。");
+              return;
+            }
+            correct = answer.number === item.number && item.quality === "完全";
+          } else {
+            correct = answer.number === item.number && answer.quality === item.quality;
+            if (!correct && state.mode === "ear" && TRITONE_ALT[item.semis]) {
+              var alt = TRITONE_ALT[item.semis];
+              correct = answer.number === alt[1] && answer.quality === alt[0];
+            }
+          }
+        }
+
+        state.phase = "feedback";
+        state.playToken += 1; // 作廢還在播放的重播／一起聽，不要答完又播出來
+        state.playbackBusy = false;
+        stopTimer();
+        var reaction = (performance.now() - state.answerStartAt) / 1000;
+
+        state.total += 1;
+        var rec = state.perInterval[item.key] || { seen: 0, correct: 0, label: item.label, mistakes: {} };
+        rec.seen += 1; rec.label = item.label; rec.semis = item.semis;
+        rec.hearing = state.mode !== "visual";
+        if (!rec.mistakes) rec.mistakes = {};
+        if (correct) {
+          state.correct += 1; rec.correct += 1;
+          state.streak += 1;
+          state.bestStreak = Math.max(state.bestStreak, state.streak);
+          state.reactions.push(reaction);
+        } else {
+          state.streak = 0;
+          if (!gaveUp && answer) {
+            var mistake = mistakeOf(answer);
+            var entry = rec.mistakes[mistake.label] || { label: mistake.label, semis: mistake.semis, count: 0 };
+            entry.count += 1;
+            rec.mistakes[mistake.label] = entry;
+          }
+        }
+        state.perInterval[item.key] = rec;
+
+        if (state.mode === "arena" && state.arena && q.arenaSemis) {
+          state.arena.results[state.arena.idx] = { semis: q.arenaSemis, correct: correct };
+          if (state.arena.idx === state.arena.queue.length - 1) state.arena.complete = true;
+        }
+
+        revealNotes();
+        renderArenaBar();
+        markAnswerButtons(answer, correct);
+        playEarcon(correct);
+
+        var dirWord = q.direction === "down" ? "下行" : "上行";
+        var detail = q.first.name + q.first.octave + " → " + q.second.name + q.second.octave +
+          "（" + dirWord + "），相距 " + item.semis + " 個半音。";
+        if (state.mode !== "visual" && TRITONE_ALT[item.semis]) {
+          detail += "三全音：增" + NUM_CN[item.number] + "度／減" + NUM_CN[TRITONE_ALT[item.semis][1]] + "度都可以。";
+        }
+        els.feedback.className = "feedback show " + (correct ? "good" : "bad");
+        els.feedback.innerHTML = "";
+        var big = document.createElement("span"); big.className = "big";
+        big.textContent = correct
+          ? (reaction < 2 ? "答對了，好快！" : "答對了！") + q.answerName
+          : (gaveUp ? "答案是" + q.answerName : "差一點，答案是" + q.answerName);
+        var det = document.createElement("span"); det.className = "detail";
+        det.textContent = detail + (correct ? "（反應 " + reaction.toFixed(1) + " 秒）" : "");
+        els.feedback.appendChild(big); els.feedback.appendChild(det);
+
+        updateStats(); renderWeak();
+
+        if (state.mode === "arena" && state.arena && state.arena.complete) {
+          // 答完這一組：不管有沒有開自動下一題，都先背靠背重播對照
+          els.mainBtn.textContent = "下一組";
+          els.replayLabel.textContent = "對照重播";
+          setVoiceStatus(correct ? "答對了，這一組答完了" : "這一組答完了",
+            "馬上背靠背重播這一組的對照。");
+          scheduleContrast(correct ? 1900 : 3200);
+        } else if (state.mode === "arena" && state.arena) {
+          els.mainBtn.textContent = "下一題";
+          setVoiceStatus(correct ? "答對了" : "這題的答案是" + q.answerName,
+            state.autoNext ? "下一題還是同一個起始音…" : "按「下一題」，還是同一個起始音。");
+          if (state.autoNext) scheduleAutoNext(correct ? 2200 : 3600);
+        } else {
+          els.mainBtn.textContent = "下一題";
+          setVoiceStatus(correct ? "答對了" : "這題的答案是" + q.answerName,
+            state.autoNext ? "馬上出下一題…" : "按「下一題」繼續。");
+          if (state.autoNext) scheduleAutoNext(correct ? 2200 : 3600);
+        }
+      }
+      function scheduleAutoNext(ms) {
+        clearTimeout(state.autoNextId);
+        state.autoNextId = setTimeout(function () {
+          if (!state.sheetOpen && state.phase === "feedback") advanceQuestion();
+        }, ms);
+      }
+      function scheduleContrast(ms) {
+        clearTimeout(state.autoNextId);
+        state.autoNextId = setTimeout(function () {
+          if (!state.sheetOpen && state.phase === "feedback" && state.arena && state.arena.complete && !state.arena.contrastDone) {
+            playArenaContrast();
+          }
+        }, ms);
+      }
+
+      /* ================= 流程 ================= */
+      function startSession() {
+        ensureAudio();
+        state.started = true;
+        els.replayBtn.disabled = false;
+        els.togetherBtn.disabled = false;
+        nextQuestion();
+      }
+      function nextQuestion() {
+        // 全新一題；半音擂台則是全新一組
+        clearTimeout(state.autoNextId);
+        if (state.mode === "arena") { startArenaGroup(); return; }
+        state.arena = null;
+        presentQuestion(makeQuestion());
+      }
+      function advanceQuestion() {
+        // 一般模式等同下一題；半音擂台先在同一組裡往下走，答完一組才換組
+        if (state.mode !== "arena" || !state.arena) { nextQuestion(); return; }
+        var arena = state.arena;
+        if (!arena.complete) {
+          if (!arena.results[arena.idx]) {
+            arena.results[arena.idx] = { semis: arena.queue[arena.idx], skipped: true };
+          }
+          if (arena.idx < arena.queue.length - 1) {
+            arena.idx += 1;
+            presentArenaQuestion();
+          } else {
+            finishArenaGroupBySkip();
+          }
+          return;
+        }
+        nextQuestion();
+      }
+      function finishArenaGroupBySkip() {
+        var arena = state.arena;
+        var q = state.question;
+        arena.complete = true;
+        state.phase = "feedback";
+        state.playToken += 1;
+        state.playbackBusy = false;
+        stopTimer();
+        revealNotes();
+        renderArenaBar();
+        markAnswerButtons(null, false);
+        els.feedback.className = "feedback show contrast";
+        els.feedback.innerHTML = "";
+        var big = document.createElement("span"); big.className = "big";
+        big.textContent = "這一組答完了";
+        var det = document.createElement("span"); det.className = "detail";
+        det.textContent = "這題是" + q.answerName + "（" + q.first.name + q.first.octave +
+          " → " + q.second.name + q.second.octave + "），馬上背靠背聽對照。";
+        els.feedback.appendChild(big); els.feedback.appendChild(det);
+        els.mainBtn.textContent = "下一組";
+        els.replayLabel.textContent = "對照重播";
+        setVoiceStatus("這一組答完了", "馬上背靠背重播這一組的對照。");
+        scheduleContrast(1000);
+      }
+      function presentQuestion(question) {
+        clearTimeout(state.autoNextId);
+        var token = ++state.playToken;
+        state.question = question;
+        state.phase = "playing";
+        state.playbackBusy = false;
+        els.wave.classList.remove("playing");
+        els.feedback.className = "feedback";
+        els.feedback.innerHTML = '<span class="placeholder">答案會顯示在這裡</span>';
+        els.mainBtn.textContent = "跳過這題";
+        els.replayLabel.textContent = "重播";
+        if (state.started) els.togetherBtn.disabled = false;
+        renderQuestion(false);
+        renderArenaBar();
+        clearAnswerMarks();
+        if (state.mode !== "visual") {
+          // 麥克風保持開啟直接播，不再有關閉提示聲要閃
+          state.playbackBusy = true;
+          setVoiceStatus("仔細聽…", "兩個音播完，就直接說出音程。");
+          playQuestionAudio().then(function () {
+            if (token !== state.playToken) return;
+            state.playbackBusy = false;
+            beginAnswering();
+          });
+        } else if (state.voiceOn && state.voiceSupported && !state.listening) {
+          // 看音名也播一次幫助連結音名和聲音；第一次開麥克風的提示聲
+          // 不要蓋掉它，先播完再開始聽
+          state.playbackBusy = false;
+          setVoiceStatus("仔細聽…", "兩個音播完，就直接說出音程。");
+          playQuestionAudio().then(function () {
+            if (token === state.playToken) beginAnswering();
+          });
+        } else {
+          state.playbackBusy = false;
+          beginAnswering();
+          playQuestionAudio();
+        }
+      }
+      function beginAnswering() {
+        if (state.phase !== "playing" && state.phase !== "answering") return;
+        if (state.sheetOpen) { state.pendingBegin = true; return; }
+        state.phase = "answering";
+        state.answerStartAt = performance.now();
+        startTimer();
+        if (state.voiceOn && state.voiceSupported) {
+          shouldListen = true;
+          startListening();
+          setVoiceStatus("請說出音程", state.mode === "arena"
+            ? "直接說出音程；也可說「重播」「不知道」。"
+            : "直接說「大六度」，或說「重播」「不知道」。");
+        } else if (!state.voiceSupported) {
+          setVoiceStatus("用按鈕作答", "點音程按鈕回答，或換 Chrome／Safari。");
+        } else if (state.voiceDenied) {
+          setVoiceStatus("用按鈕作答", "允許麥克風後，點麥克風圖示重新開啟。");
+        } else {
+          setVoiceStatus("用按鈕作答", "點麥克風圖示可重新開啟語音。");
+        }
+      }
+      function playQuestionAudio() {
+        var q = state.question;
+        els.wave.classList.add("playing");
+        return playSequence(q.first.midi, q.second.midi,
+          function () { els.discA.classList.add("sounding"); },
+          function () {
+            els.discA.classList.remove("sounding");
+            els.discB.classList.add("sounding");
+          }).then(function () {
+            els.discB.classList.remove("sounding");
+            els.wave.classList.remove("playing");
+          });
+      }
+      function resumeAfterPlayback(token, wasAnswering, doneStatus) {
+        if (state.sheetOpen) {
+          state.playbackBusy = false;
+          state.pendingResume = true;
+          return Promise.resolve();
+        }
+        if (wasAnswering && state.phase === "answering") {
+          // 麥克風本來就開著（工作階段中途自己結束才在這裡重開）
+          state.playbackBusy = false;
+          state.answerStartAt = performance.now();
+          if (state.voiceOn && state.voiceSupported) {
+            shouldListen = true; startListening();
+            setVoiceStatus("請說出音程", "聽好了嗎？直接說出來。");
+          } else {
+            setVoiceStatus("用按鈕作答", "點音程按鈕回答。");
+          }
+          return Promise.resolve();
+        }
+        state.playbackBusy = false;
+        if (state.phase === "feedback") {
+          if (state.mode === "arena" && state.arena && state.arena.complete && !state.arena.contrastDone) {
+            setVoiceStatus(doneStatus, "馬上背靠背重播這一組的對照。");
+            scheduleContrast(700);
+          } else if (state.mode === "arena" && state.arena && state.arena.complete) {
+            setVoiceStatus(doneStatus, state.autoNext ? "馬上換下一組…" : "按「下一組」繼續。");
+            if (state.autoNext) scheduleAutoNext(2000);
+          } else {
+            setVoiceStatus(doneStatus, state.autoNext ? "馬上出下一題…" : "按「下一題」繼續。");
+            if (state.autoNext) scheduleAutoNext(2000);
+          }
+        }
+        return Promise.resolve();
+      }
+      function replayQuestion() {
+        // 題目正在播時不重播，避免兩段播放重疊、作答流程被打斷
+        if (!state.question || state.phase === "ready" || state.phase === "playing" || state.playbackBusy) return;
+        // 半音擂台答完一組後，「對照重播」把整組版本背靠背再播一次
+        if (state.mode === "arena" && state.arena && state.arena.complete) {
+          playArenaContrast();
+          return;
+        }
+        var wasAnswering = state.phase === "answering";
+        var token = ++state.playToken;
+        clearTimeout(state.autoNextId); // 重播聽完前不要被自動下一題打斷
+        state.playbackBusy = true;
+        setVoiceStatus("重播中…", "聽完直接說出音程。");
+        playQuestionAudio().then(function () {
+          if (token !== state.playToken) return null;
+          return resumeAfterPlayback(token, wasAnswering, "重播完畢");
+        });
+      }
+      function playTogetherQuestion() {
+        if (!state.question || state.phase === "ready" || state.phase === "playing" || state.playbackBusy) return;
+        var q = state.question;
+        var wasAnswering = state.phase === "answering";
+        var token = ++state.playToken;
+        clearTimeout(state.autoNextId);
+        state.playbackBusy = true;
+        setVoiceStatus("一起聽…", "兩個音一起播，聽完直接說。");
+        els.wave.classList.add("playing");
+        els.discA.classList.add("sounding"); els.discB.classList.add("sounding");
+        playTogether(q.first.midi, q.second.midi)
+          .then(function () {
+            els.wave.classList.remove("playing");
+            els.discA.classList.remove("sounding"); els.discB.classList.remove("sounding");
+            if (token !== state.playToken) return null;
+            return resumeAfterPlayback(token, wasAnswering, "聽完了");
+          });
+      }
+
+      /* ================= 半音擂台：背靠背對照重播 ================= */
+      function renderContrastVersion(semis) {
+        var arena = state.arena;
+        var target = spellArenaTarget(arena.root, semis);
+        els.noteA.textContent = arena.root.name;
+        els.subA.textContent = "第 " + arena.root.octave + " 八度";
+        els.discA.className = "disc root";
+        els.noteB.textContent = target.name;
+        els.subB.textContent = "第 " + target.octave + " 八度";
+        els.discB.className = "disc target";
+        els.dirArrow.textContent = "↗";
+        renderLadder(semis, semis);
+        els.ladderCap.textContent = "相距 " + semis + " 個半音";
+        els.feedback.className = "feedback show contrast";
+        els.feedback.innerHTML = "";
+        var big = document.createElement("span"); big.className = "big";
+        big.textContent = arenaLabel(semis) + "（" + semis + " 個半音）";
+        var det = document.createElement("span"); det.className = "detail";
+        det.textContent = arena.root.name + arena.root.octave + " → " + target.name + target.octave +
+          "，聽第二個音的位置。";
+        els.feedback.appendChild(big); els.feedback.appendChild(det);
+        arena.contrastSemis = semis;
+        renderArenaBar();
+        return target;
+      }
+      function playArenaContrast() {
+        var arena = state.arena;
+        if (!arena || !arena.complete || arena.contrastPlaying || state.playbackBusy) return;
+        clearTimeout(state.autoNextId);
+        var token = ++state.playToken;
+        arena.contrastPlaying = true;
+        arena.contrastDone = false;
+        state.playbackBusy = true;
+        els.mainBtn.textContent = "下一組";
+        els.replayLabel.textContent = "對照重播";
+        els.togetherBtn.disabled = true;
+        renderArenaBar();
+        setVoiceStatus("背靠背對照", "同一個起始音，依序聽完這一組。");
+        var chain = Promise.resolve();
+        arena.group.semis.forEach(function (semis) {
+          chain = chain.then(function () {
+            if (token !== state.playToken) return null;
+            var target = renderContrastVersion(semis);
+            els.wave.classList.add("playing");
+            return playSequence(arena.root.midi, target.midi,
+              function () { els.discA.classList.add("sounding"); },
+              function () {
+                els.discA.classList.remove("sounding");
+                els.discB.classList.add("sounding");
+              }).then(function () {
+                els.discA.classList.remove("sounding");
+                els.discB.classList.remove("sounding");
+                els.wave.classList.remove("playing");
+                return delay(320);
+              });
+          });
+        });
+        chain.then(function () {
+            if (token !== state.playToken) return;
+            arena.contrastPlaying = false;
+            arena.contrastDone = true;
+            arena.contrastSemis = null;
+            state.playbackBusy = false;
+            renderArenaBar();
+            var answered = arena.results.filter(function (r) { return r && !r.skipped; });
+            var got = answered.filter(function (r) { return r.correct; }).length;
+            els.feedback.className = "feedback show contrast";
+            els.feedback.innerHTML = "";
+            var big = document.createElement("span"); big.className = "big";
+            big.textContent = "對照聽完了";
+            var det = document.createElement("span"); det.className = "detail";
+            det.textContent = arena.group.semis.map(function (s) {
+              return arenaLabel(s) + " " + s;
+            }).join(" → ") + " 個半音，每步只差半音。答對 " + got + " / " + arena.queue.length + "。";
+            els.feedback.appendChild(big); els.feedback.appendChild(det);
+            setVoiceStatus("對照聽完了", state.autoNext
+              ? "馬上換下一組…"
+              : "按「下一組」，或「對照重播」再聽一次。");
+            if (state.autoNext) scheduleAutoNext(2800);
+          });
+      }
+
+      /* ================= 畫面 ================= */
+      function renderQuestion(revealed) {
+        var q = state.question;
+        var showNames = state.mode === "visual" || revealed;
+        els.noteA.textContent = showNames ? q.first.name : "?";
+        els.noteB.textContent = showNames ? q.second.name : "?";
+        els.subA.textContent = showNames ? "第 " + q.first.octave + " 八度" : "第一個音";
+        els.subB.textContent = showNames ? "第 " + q.second.octave + " 八度" : "第二個音";
+        els.discA.className = "disc " + (showNames ? "root" : "unknown");
+        els.discB.className = "disc " + (showNames ? "target" : "unknown");
+        els.dirArrow.textContent = q.direction === "down" ? "↘" : "↗";
+        renderLadder(revealed ? q.item.semis : 0, q.item.semis);
+        els.ladderCap.textContent = revealed ? "相距 " + q.item.semis + " 個半音" : "";
+      }
+      function revealNotes() { renderQuestion(true); }
+      function renderArenaBar() {
+        var arena = state.arena;
+        var show = state.mode === "arena" && !!arena;
+        els.arenaBar.hidden = !show;
+        els.stage.classList.toggle("arena-on", show);
+        if (!show) return;
+        els.arenaTitle.textContent = "半音擂台 · " + arena.group.title;
+        els.arenaProgress.textContent = arena.contrastPlaying ? "背靠背對照中"
+          : arena.contrastDone ? "這一組完成"
+          : arena.complete ? "即將對照"
+          : "第 " + (arena.idx + 1) + " / " + arena.queue.length + " 題";
+        els.arenaChips.innerHTML = "";
+        arena.group.semis.forEach(function (semis) {
+          var chip = document.createElement("span");
+          chip.className = "arena-chip";
+          var label = document.createElement("span");
+          label.textContent = arenaLabel(semis);
+          chip.appendChild(label);
+          var result = arena.results.filter(function (r) { return r && r.semis === semis; })[0];
+          if (result) {
+            var mark = document.createElement("span");
+            if (result.skipped) { chip.classList.add("skipped"); mark.textContent = "–"; }
+            else if (result.correct) { chip.classList.add("good"); mark.textContent = "✓"; }
+            else { chip.classList.add("bad"); mark.textContent = "✕"; }
+            chip.appendChild(mark);
+          }
+          if (arena.contrastSemis === semis) chip.classList.add("playing");
+          els.arenaChips.appendChild(chip);
+        });
+      }
+      function renderLadder(filled, total) {
+        var dots = Math.max(12, total);
+        els.ladder.innerHTML = "";
+        for (var i = 0; i < dots; i++) {
+          var d = document.createElement("i");
+          if (filled > 0 && i < filled) d.className = i === filled - 1 ? "end" : "on";
+          els.ladder.appendChild(d);
+        }
+      }
+      function renderAnswers() {
+        var pool = poolFor(state.mode, state.diff);
+        els.answers.innerHTML = "";
+        // 一屏排版：依題數決定欄數與列高，進階 24 顆也全部放得下不用捲
+        var cols = pool.length <= 9 ? 3 : 4;
+        var rows = Math.ceil(pool.length / cols);
+        var lgCols = cols === 3 ? 3 : 6;
+        els.answers.dataset.cols = cols;
+        els.answers.classList.toggle("many", pool.length > 12);
+        els.answers.style.setProperty("--ans-rows", rows);
+        els.answers.style.setProperty("--ans-rows-lg", Math.ceil(pool.length / lgCols));
+        els.answers.style.setProperty("--ans-row-h",
+          (rows >= 6 ? 42 : rows === 5 ? 44 : rows === 4 ? 46 : rows === 3 ? 50 : 54) + "px");
+        pool.forEach(function (item) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.textContent = item.label;
+          if (item.label.length > 5) b.className = "long-label";
+          b.dataset.key = item.key;
+          b.dataset.semis = item.semis;
+          b.addEventListener("click", function () {
+            if (!state.started) { startSession(); return; }
+            if (state.phase !== "answering") return;
+            els.voiceHeard.textContent = "你選了：" + item.label;
+            judge({ quality: item.quality, number: item.number }, false);
+          });
+          els.answers.appendChild(b);
+        });
+      }
+      function markAnswerButtons(answer, correct) {
+        var q = state.question;
+        var answerSemis = null;
+        if (answer && answer.quality === "三全音") answerSemis = 6;
+        else if (answer && answer.quality && answer.number) answerSemis = semitonesOf(answer.quality, answer.number);
+        Array.prototype.forEach.call(els.answers.children, function (b) {
+          if (b.dataset.key === q.item.key) b.classList.add("right");
+          else if (!correct && answerSemis !== null && Number(b.dataset.semis) === answerSemis) b.classList.add("wrong");
+        });
+      }
+      function clearAnswerMarks() {
+        Array.prototype.forEach.call(els.answers.children, function (b) {
+          b.classList.remove("right", "wrong");
+        });
+      }
+      function updateStats() {
+        els.statAcc.textContent = state.total ? Math.round(state.correct / state.total * 100) + "%" : "—";
+        els.statStreak.textContent = state.streak;
+        els.statCount.textContent = state.total;
+        if (state.reactions.length) {
+          var avg = state.reactions.reduce(function (a, b) { return a + b; }, 0) / state.reactions.length;
+          els.statAvg.textContent = avg.toFixed(1) + "s";
+        } else els.statAvg.textContent = "—";
+      }
+      function renderWeak() {
+        // 這裡顯示的是錯誤率（不是正確率）：越常答錯，長條越長、顏色越紅，
+        // 跟出題權重「越常錯越常出現」同一個方向，看起來才不會反著讀。
+        var rows = Object.keys(state.perInterval).map(function (k) { return state.perInterval[k]; })
+          .filter(function (r) { return r.seen >= 1; })
+          .sort(function (a, b) {
+            return ((b.seen - b.correct) / b.seen) - ((a.seen - a.correct) / a.seen)
+              || (b.seen - b.correct) - (a.seen - a.correct) || b.seen - a.seen;
+          });
+        if (!rows.length) return;
+        els.weakList.innerHTML = "";
+        rows.forEach(function (r) {
+          var wrong = r.seen - r.correct;
+          var pct = Math.round(wrong / r.seen * 100);
+          // 最常答成的那個音程（舊紀錄沒存答錯答案，從加入後開始累計）
+          var top = null;
+          Object.keys(r.mistakes || {}).forEach(function (k) {
+            var entry = r.mistakes[k];
+            if (!top || entry.count > top.count) top = entry;
+          });
+          var direction = "";
+          if (top && top.semis !== null && top.semis !== undefined && r.semis !== undefined) {
+            if (top.semis === r.semis) direction = "半音距離一樣，名稱不對";
+            else if (r.hearing) direction = top.semis < r.semis ? "聽窄了" : "聽寬了";
+          }
+          var row = document.createElement("div"); row.className = "weak-row";
+          row.setAttribute("aria-label", r.label + "，錯誤率 " + pct + "%，答錯 " + wrong + " / " + r.seen + " 題" +
+            (top ? "，常答成" + top.label + (direction ? "，" + direction : "") + "，共 " + top.count + " 次" : ""));
+          var main = document.createElement("div"); main.className = "weak-main";
+          var name = document.createElement("span"); name.className = "name"; name.textContent = r.label;
+          var bar = document.createElement("span"); bar.className = "weak-bar"; bar.setAttribute("aria-hidden", "true");
+          var fill = document.createElement("i");
+          fill.style.width = pct + "%";
+          if (pct >= 40) fill.className = "high";
+          else if (pct > 0) fill.className = "mid";
+          bar.appendChild(fill);
+          var p = document.createElement("span"); p.className = "pct";
+          p.textContent = "錯 " + pct + "%（" + wrong + "/" + r.seen + "）";
+          main.appendChild(name); main.appendChild(bar); main.appendChild(p);
+          row.appendChild(main);
+          if (top) {
+            var note = document.createElement("p"); note.className = "weak-note";
+            note.appendChild(document.createTextNode("常答成"));
+            var b = document.createElement("b"); b.textContent = top.label;
+            note.appendChild(b);
+            note.appendChild(document.createTextNode(
+              (direction ? "，" + direction : "") + "（" + top.count + " 次）"));
+            row.appendChild(note);
+          }
+          els.weakList.appendChild(row);
+        });
+      }
+      function startTimer(keepDisplay) {
+        stopTimer();
+        if (!keepDisplay) els.timerNum.textContent = "0.0";
+        state.timerId = setInterval(function () {
+          els.timerNum.textContent = ((performance.now() - state.answerStartAt) / 1000).toFixed(1);
+        }, 100);
+      }
+      function stopTimer() {
+        if (state.timerId) clearInterval(state.timerId);
+        state.timerId = null;
+      }
+
+      /* ================= 對照表 ================= */
+      var REFERENCE = [
+        ["小二度", "C → D♭", 1], ["大二度", "C → D", 2], ["小三度", "C → E♭", 3],
+        ["大三度", "C → E", 4], ["完全四度", "C → F", 5], ["增四度／減五度", "C → F♯", 6],
+        ["完全五度", "C → G", 7], ["小六度", "C → A♭", 8], ["大六度", "C → A", 9],
+        ["小七度", "C → B♭", 10], ["大七度", "C → B", 11], ["完全八度", "C → C", 12]
+      ];
+      function renderReference() {
+        REFERENCE.forEach(function (r) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "ref-item";
+          b.setAttribute("aria-label", "播放" + r[0]);
+          b.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+          var name = document.createElement("span"); name.className = "name"; name.textContent = r[0];
+          var ex = document.createElement("span"); ex.className = "ex"; ex.textContent = r[1];
+          var semi = document.createElement("span"); semi.className = "semi"; semi.textContent = r[2] + " 個半音";
+          b.appendChild(name); b.appendChild(ex); b.appendChild(semi);
+          b.addEventListener("click", function () {
+            ensureAudio();
+            playSequence(60, 60 + r[2]);
+          });
+          els.refList.appendChild(b);
+        });
+      }
+
+      /* ================= 設定切換 ================= */
+      var DIFF_HINTS = {
+        "ear-basic": "先練最常用的六種：大二、大三、完全四、完全五、大六、完全八。",
+        "ear-full": "一個八度內全部十二種音程，包含小二度、三全音這些比較難聽的。",
+        "ear-advanced": "加入九度以上的複音程，兩個音可以相距超過一個八度。",
+        "visual-basic": "只有白鍵音名，練大音程和完全音程的基本換算。",
+        "visual-full": "加入升降記號與小音程，像 F♯ → D、E♭ → B♭ 這種。",
+        "visual-advanced": "再加入增、減音程，拼法決定答案——同樣六個半音，C→F♯ 是增四度，C→G♭ 是減五度。"
+      };
+      function refreshSettingsUI() {
+        var arenaMode = state.mode === "arena";
+        els.diffHint.textContent = arenaMode
+          ? "同一個起始音連續出只差半音的對照，逐題說出答案；答完一組，兩個版本會背靠背重播。"
+          : DIFF_HINTS[state.mode + "-" + state.diff];
+        els.diffRow.style.display = arenaMode ? "none" : "";
+        els.dirRow.style.display = state.mode === "ear" ? "" : "none";
+        renderAnswers();
+        renderArenaBar();
+      }
+      function bindSegmented(id, attr, apply) {
+        var seg = $(id);
+        seg.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("button");
+          if (!btn) return;
+          Array.prototype.forEach.call(seg.children, function (b) {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          apply(btn.dataset[attr]);
+          state.arena = null;
+          refreshSettingsUI();
+          if (state.started) {
+            // 在 popup 裡改設定：關閉 popup 才出新題，不要在背後播聲音
+            if (state.sheetOpen) state.pendingNext = true;
+            else nextQuestion();
+          }
+        });
+      }
+      bindSegmented("modeSeg", "mode", function (v) { state.mode = v; });
+      bindSegmented("diffSeg", "diff", function (v) { state.diff = v; });
+      bindSegmented("dirSeg", "dir", function (v) { state.dir = v; });
+
+      /* ================= 按鈕事件 ================= */
+      els.mainBtn.addEventListener("click", function () {
+        if (!state.started) startSession();
+        else advanceQuestion();
+      });
+      els.replayBtn.addEventListener("click", replayQuestion);
+      els.togetherBtn.addEventListener("click", playTogetherQuestion);
+      els.autoBtn.addEventListener("click", function () {
+        state.autoNext = !state.autoNext;
+        els.autoBtn.setAttribute("aria-pressed", state.autoNext ? "true" : "false");
+        // 半音擂台答完一組的對照重播不算自動下一題，關掉自動下一題也不要取消它
+        var contrastPending = state.mode === "arena" && state.arena &&
+          state.arena.complete && !state.arena.contrastDone && state.phase === "feedback";
+        if (!state.autoNext && !contrastPending) clearTimeout(state.autoNextId);
+      });
+      els.micBtn.addEventListener("click", function () {
+        if (!state.voiceSupported) {
+          setVoiceStatus("此瀏覽器不支援語音辨識", "換 Chrome／Safari，或用按鈕作答。");
+          return;
+        }
+        state.voiceOn = !state.voiceOn;
+        if (state.voiceOn) state.voiceDenied = false;
+        updateMicUI();
+        if (state.voiceOn) {
+          ensureAudio();
+          shouldListen = true;
+          if (state.phase === "answering" && !state.playbackBusy && !state.sheetOpen) {
+            startListening();
+            setVoiceStatus("請說出音程", "直接說「大六度」就可以了。");
+          } else if (state.playbackBusy || state.phase === "playing") {
+            // 正在播題目：播完才開麥克風，現在開提示聲會蓋掉鋼琴聲
+            setVoiceStatus("語音輸入已開啟", "播完就會開始聽，直接說出音程。");
+          } else {
+            setVoiceStatus("語音輸入已開啟", state.started ? "下一題播完就會開始聽。" : "按「開始練習」後，播完就會開始聽。");
+          }
+        } else {
+          stopListening();
+          setVoiceStatus("語音輸入已關閉", "改用按鈕作答；點麥克風圖示可重開。");
+        }
+      });
+
+      /* ================= popup：設定 / 對照表 / 弱點 / 說明 ================= */
+      function selectSheetTab(name) {
+        Array.prototype.forEach.call(els.sheetTabs.children, function (b) {
+          b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");
+        });
+        Array.prototype.forEach.call(
+          els.sheetOverlay.querySelectorAll(".sheet-panel"), function (panel) {
+            panel.hidden = panel.dataset.panel !== name;
+          });
+      }
+      function openSheet() {
+        state.sheetOpen = true;
+        els.sheetOverlay.hidden = false;
+        els.moreBtn.setAttribute("aria-expanded", "true");
+        // 開 popup 時暫停：自動下一題不偷跑、計時停住、聽到的話不判定。
+        // 麥克風保持開啟，免得關閉 popup 時的開啟提示聲蓋掉題目。
+        clearTimeout(state.autoNextId);
+        if (state.phase === "answering") {
+          state.pausedElapsed = performance.now() - state.answerStartAt;
+          stopTimer();
+        }
+        renderWeak();
+        els.sheetClose.focus();
+      }
+      function closeSheet() {
+        if (!state.sheetOpen) return;
+        state.sheetOpen = false;
+        els.sheetOverlay.hidden = true;
+        els.moreBtn.setAttribute("aria-expanded", "false");
+        if (state.pendingNext) {
+          state.pendingNext = false;
+          state.pendingBegin = false;
+          state.pendingResume = false;
+          nextQuestion();
+          return;
+        }
+        if (state.pendingBegin) {
+          state.pendingBegin = false;
+          state.pendingResume = false;
+          beginAnswering();
+          return;
+        }
+        if (state.phase === "answering") {
+          // 重播中開的 popup：反應計時照重播規則歸零；否則接續暫停前的時間
+          state.answerStartAt = performance.now() - (state.pendingResume ? 0 : state.pausedElapsed);
+          state.pendingResume = false;
+          startTimer(true);
+          if (state.voiceOn && state.voiceSupported && !state.playbackBusy) {
+            shouldListen = true;
+            startListening();
+          }
+        } else if (state.phase === "feedback") {
+          state.pendingResume = false;
+          if (state.mode === "arena" && state.arena && state.arena.complete && !state.arena.contrastDone) {
+            scheduleContrast(600);
+          } else if (state.autoNext) {
+            scheduleAutoNext(1200);
+          }
+        }
+      }
+      els.moreBtn.addEventListener("click", openSheet);
+      els.sheetClose.addEventListener("click", closeSheet);
+      els.sheetOverlay.addEventListener("click", function (ev) {
+        if (ev.target === els.sheetOverlay) closeSheet();
+      });
+      els.sheetTabs.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button");
+        if (btn) selectSheetTab(btn.dataset.tab);
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && state.sheetOpen) closeSheet();
+      });
+
+      /* ================= 初始化 ================= */
+      initRecognition();
+      if (!state.voiceSupported) {
+        state.voiceOn = false;
+        els.micBtn.setAttribute("aria-pressed", "false");
+        setVoiceStatus("按開始，聽完用按鈕作答", "用 Chrome 或 Safari 就能直接說答案。");
+      }
+      els.howto.innerHTML = "按開始，聽完兩個音就直接說出音程（例如「完全五度」「小三度」），答對自動進下一題。" +
+        "聽不清楚可以說「重播」，想不出來就說「不知道」看答案。答錯的音程會被排得更常出現，專門補弱點；" +
+        "弱點區也會顯示常答成哪個音程，看得出自己是聽寬了還是聽窄了。" +
+        "麥克風會在練習期間保持開啟，避免每題開關的提示聲蓋掉題目播放；點麥克風圖示可隨時關閉，改用按鈕作答。" +
+        "先用基礎難度把六種常用音程聽熟，再往完整、進階挑戰。" +
+        "想專攻只差半音的混淆組就切到「半音擂台」：同一個起始音連續出小三度／大三度、完全四度／三全音／完全五度這類對照，逐題作答，答完一組會把兩個版本背靠背重播，讓耳朵直接聽到差在哪。";
+      refreshSettingsUI();
+      renderLadder(0, 12);
+      renderReference();
+      updateStats();
+    </script>
+  </body>
+</html>

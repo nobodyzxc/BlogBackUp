@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>猜和弦</title>
+    <style>
+      /* Deliberately dark in both modes: a fretboard under jazz-club light. */
+      :root {
+        color-scheme: dark;
+        --bg: #171310;
+        --surface: #221b15;
+        --surface-2: #2b2119;
+        --text: #f3ead9;
+        --dim: #a89a86;
+        --border: #3a2f24;
+        --accent: #d9a441;
+        --on-accent: #241a08;
+        --good: #3fae8a;
+        --bad: #d1604d;
+        --board: #2e2118;
+        --board-edge: #57422c;
+        --string: #cdbb9c;
+        --radius: 14px;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        cursor: pointer;
+        min-height: 2rem;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .font-chord { font-family: Georgia, "Times New Roman", serif; }
+
+      .app {
+        /* One screen, minus the phone host's bottom bar. */
+        height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        max-width: 560px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px 12px;
+      }
+
+      /* stats strip */
+      .stats { display: flex; align-items: center; gap: 8px; }
+      .stats .prompt { font-size: 11px; line-height: 1; color: var(--dim); margin: 0; }
+      .stats .chord-name { font-size: 26px; font-weight: 700; line-height: 1.15; margin: 0; white-space: nowrap; }
+      .stats .figures { margin-left: auto; display: flex; gap: 12px; text-align: center; }
+      .stats .fig b { display: block; font-size: 16px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+      .stats .fig span { display: block; font-size: 10px; line-height: 1; color: var(--dim); }
+      .stats .fig .accent { color: var(--accent); }
+      .weak-btn {
+        flex-shrink: 0;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--dim);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      /* category chips: always one row */
+      .chips { display: flex; flex-wrap: nowrap; gap: 6px; }
+      .chips button {
+        flex: 1;
+        white-space: nowrap;
+        border-radius: 999px;
+        padding: 6px 4px;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--dim);
+      }
+      .chips button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      @media (min-width: 480px) { .chips button { font-size: 14px; } }
+
+      /* fretboard card: the flexible part that shrinks to fit one screen */
+      .board-card {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: var(--radius);
+        padding: 8px 12px;
+      }
+      .board-caption {
+        margin: 0;
+        text-align: center;
+        font-size: 11px;
+        line-height: 1.3;
+        color: var(--dim);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .board-wrap { flex: 1; min-height: 0; }
+      .board-wrap svg { width: 100%; height: 100%; display: block; }
+      .board-actions { display: flex; flex-wrap: nowrap; gap: 8px; padding-top: 4px; }
+      .board-actions button {
+        flex: 1;
+        white-space: nowrap;
+        border-radius: 999px;
+        padding: 8px;
+        font-size: 14px;
+      }
+      .listen-btn { border: 1px solid var(--border); background: var(--surface-2); font-weight: 500; }
+      .giveup-btn { border: 1px solid var(--border); color: var(--dim); }
+
+      /* options: 2x2 while answering, one compact row after reveal */
+      .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .options.answered { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+      .options button {
+        white-space: nowrap;
+        border-radius: var(--radius);
+        border: 2px solid var(--border);
+        background: var(--surface);
+        font-weight: 700;
+        padding: 12px;
+        font-size: 22px;
+        line-height: 1.2;
+        overflow: hidden;
+      }
+      .options.answered button { padding: 6px 4px; font-size: 14px; opacity: 0.55; }
+      .options.answered button.correct {
+        border-color: var(--good);
+        background: rgba(63, 174, 138, 0.15);
+        opacity: 1;
+      }
+      .options.answered button.chosen-wrong {
+        border-color: var(--bad);
+        background: rgba(209, 96, 77, 0.15);
+        opacity: 1;
+      }
+      .options .mark-good { color: var(--good); margin-left: 4px; }
+      .options .mark-bad { color: var(--bad); margin-left: 4px; }
+
+      /* reveal */
+      .reveal {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: var(--radius);
+        padding: 8px 12px;
+      }
+      .reveal[hidden] { display: none; }
+      .reveal p {
+        margin: 0;
+        white-space: nowrap;
+        text-align: center;
+        line-height: 1.35;
+        letter-spacing: -0.02em;
+        overflow: hidden;
+      }
+      .reveal .verdict-good { font-weight: 700; color: var(--good); }
+      .reveal .verdict-bad { font-weight: 700; color: var(--bad); }
+      .reveal .detail { color: var(--dim); margin-left: 6px; }
+      .next-btn {
+        margin-top: 8px;
+        width: 100%;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--on-accent);
+        padding: 10px;
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      /* weakness popup */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 7, 4, 0.72);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        z-index: 20;
+      }
+      .overlay[hidden] { display: none; }
+      .sheet {
+        width: 100%;
+        max-width: 560px;
+        max-height: 88dvh;
+        overflow-y: auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: 20px 20px 0 0;
+        padding: 16px 16px calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 640px) {
+        .overlay { align-items: center; padding: 24px; }
+        .sheet { border-radius: 20px; border-bottom: 1px solid var(--border); }
+      }
+      .sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .sheet-head h2 { margin: 0; font-size: 18px; }
+      .sheet-head .total { font-size: 12px; color: var(--dim); white-space: nowrap; }
+      .sheet .hint { margin: 4px 0 0; font-size: 14px; color: var(--dim); }
+      .empty {
+        margin-top: 16px;
+        border: 1px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        text-align: center;
+        font-size: 14px;
+        color: var(--dim);
+      }
+      .weak-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+      .weak-list .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+      .weak-list .example { color: var(--dim); margin-left: 6px; }
+      .weak-list .rate { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .weak-list .bar { margin-top: 4px; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+      .weak-list .bar i { display: block; height: 100%; border-radius: 999px; }
+      .weak-list .confused { margin: 4px 0 0; font-size: 12px; color: var(--dim); }
+      .recent-title { margin: 24px 0 0; font-size: 14px; color: var(--dim); }
+      .recent { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      .recent li {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 14px;
+      }
+      .recent li.ok { border-color: rgba(63, 174, 138, 0.5); color: var(--good); }
+      .recent li.no { border-color: rgba(209, 96, 77, 0.5); color: var(--bad); }
+      .reset-zone { margin-top: 24px; text-align: center; font-size: 14px; }
+      .reset-zone .link { color: var(--dim); text-decoration: underline; text-underline-offset: 4px; padding: 8px; }
+      .reset-zone .danger {
+        background: var(--bad);
+        color: #fff;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 6px 16px;
+        margin-left: 8px;
+      }
+      .reset-zone .cancel {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 6px 16px;
+        margin-left: 8px;
+      }
+      .close-btn {
+        margin-top: 20px;
+        width: 100%;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--on-accent);
+        padding: 10px;
+        font-size: 16px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <section class="stats" aria-label="成績">
+        <div>
+          <p class="prompt">這是什麼和弦？</p>
+          <p class="chord-name font-chord" id="chordName">？</p>
+        </div>
+        <div class="figures">
+          <div class="fig"><b class="font-chord accent" id="accuracy">—</b><span>正確率</span></div>
+          <div class="fig"><b class="font-chord" id="streak">0</b><span>連對</span></div>
+          <div class="fig"><b class="font-chord" id="avgTime">—</b><span>平均</span></div>
+          <div class="fig"><b class="font-chord" id="timer">0s</b><span>計時</span></div>
+        </div>
+        <button type="button" class="weak-btn" id="openWeak">弱點區</button>
+      </section>
+
+      <nav class="chips" aria-label="和弦範圍" id="chips"></nav>
+
+      <section class="board-card">
+        <p class="board-caption" id="caption"></p>
+        <div class="board-wrap" id="boardWrap"></div>
+        <div class="board-actions">
+          <button type="button" class="listen-btn" id="listenBtn">♪ 聽和弦</button>
+          <button type="button" class="giveup-btn" id="giveUpBtn">不知道</button>
+        </div>
+      </section>
+
+      <section class="options" aria-label="選項" id="options"></section>
+
+      <section class="reveal" aria-label="揭曉" id="reveal" hidden>
+        <p id="revealLine"></p>
+        <button type="button" class="next-btn" id="nextBtn">下一題 →</button>
+      </section>
+    </main>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="弱點區">
+        <div class="sheet-head">
+          <h2>弱點區</h2>
+          <span class="total" id="weakTotal"></span>
+        </div>
+        <p class="hint">答錯的和弦類型之後會出現得更頻繁，先把最常認錯的練熟。</p>
+        <div id="weakBody"></div>
+        <button type="button" class="close-btn" id="closeWeak">回到練習 →</button>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      // === LOGIC START ===
+      // Chord voicing library + quiz logic for 猜和弦.
+      // Voicings come from (a) hand-listed open-position chords and
+      // (b) transposable E-shape / A-shape / D-shape templates, so the pool
+      // runs from open chords through barre triads to jazz seventh chords.
+
+      var ROOT = ["1", "根音"];
+      var M3 = ["♭3", "小三音"];
+      var M3J = ["3", "三音"];
+      var P5 = ["5", "五音"];
+      var B5 = ["♭5", "減五音"];
+      var S5 = ["♯5", "增五音"];
+      var B7 = ["♭7", "小七音"];
+      var M7 = ["7", "大七音"];
+
+      var QUALITIES = {
+        major: { suffix: "", zh: "大三和弦", degrees: { 0: ROOT, 4: M3J, 7: P5 } },
+        minor: { suffix: "m", zh: "小三和弦", degrees: { 0: ROOT, 3: M3, 7: P5 } },
+        "7": { suffix: "7", zh: "屬七和弦", degrees: { 0: ROOT, 4: M3J, 7: P5, 10: B7 } },
+        maj7: { suffix: "maj7", zh: "大七和弦", degrees: { 0: ROOT, 4: M3J, 7: P5, 11: M7 } },
+        m7: { suffix: "m7", zh: "小七和弦", degrees: { 0: ROOT, 3: M3, 7: P5, 10: B7 } },
+        mMaj7: { suffix: "mMaj7", zh: "小大七和弦", degrees: { 0: ROOT, 3: M3, 7: P5, 11: M7 } },
+        m7b5: { suffix: "m7♭5", zh: "半減七和弦", degrees: { 0: ROOT, 3: M3, 6: B5, 10: B7 } },
+        dim7: { suffix: "dim7", zh: "減七和弦", degrees: { 0: ROOT, 3: M3, 6: B5, 9: ["𝄫7", "減七音"] } },
+        aug: { suffix: "aug", zh: "增三和弦", degrees: { 0: ROOT, 4: M3J, 8: S5 } },
+        dim: { suffix: "dim", zh: "減三和弦", degrees: { 0: ROOT, 3: M3, 6: B5 } },
+        sus4: { suffix: "sus4", zh: "掛四和弦", degrees: { 0: ROOT, 5: ["4", "四音"], 7: P5 } },
+        sus2: { suffix: "sus2", zh: "掛二和弦", degrees: { 0: ROOT, 2: ["2", "二音"], 7: P5 } },
+        add9: { suffix: "add9", zh: "加九和弦", degrees: { 0: ROOT, 2: ["9", "九音"], 4: M3J, 7: P5 } },
+        "6": { suffix: "6", zh: "六和弦", degrees: { 0: ROOT, 4: M3J, 7: P5, 9: ["6", "六音"] } },
+        m6: { suffix: "m6", zh: "小六和弦", degrees: { 0: ROOT, 3: M3, 7: P5, 9: ["6", "六音"] } },
+        "9": { suffix: "9", zh: "屬九和弦", degrees: { 0: ROOT, 2: ["9", "九音"], 4: M3J, 7: P5, 10: B7 } }
+      };
+
+      var SEVENTH_QUALITIES = { "7": 1, maj7: 1, m7: 1, mMaj7: 1, m7b5: 1, dim7: 1, "6": 1, m6: 1, "9": 1, add9: 1 };
+
+      /* Pitch class -> preferred root spelling. */
+      var ROOT_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+      /* Open-string pitch classes / MIDI, low E -> high e. */
+      var OPEN_PC = [4, 9, 2, 7, 11, 4];
+      var OPEN_MIDI = [40, 45, 50, 55, 59, 64];
+      var STRING_ZH = ["六弦", "五弦", "四弦", "三弦", "二弦", "一弦"];
+
+      function chordName(rootPc, quality, bassName) {
+        var base = ROOT_NAMES[rootPc] + QUALITIES[quality].suffix;
+        return bassName ? base + "/" + bassName : base;
+      }
+
+      // Hand-listed open / first-position voicings:
+      // [rootPc, quality, frets, fingers, bass?] — strings low->high, x = muted.
+      var MANUAL = [
+        [0, "major", "x32010", "x32010"],
+        [7, "major", "320003", "210003"],
+        [7, "major", "320033", "210034"],
+        [2, "major", "xx0232", "xx0132"],
+        [9, "major", "x02220", "x01110"],
+        [4, "major", "022100", "023100"],
+        [9, "minor", "x02210", "x02310"],
+        [4, "minor", "022000", "023000"],
+        [2, "minor", "xx0231", "xx0231"],
+        [5, "major", "133211", "134211"],
+        [11, "minor", "x24432", "x13421"],
+        [6, "minor", "244222", "134111"],
+        [0, "add9", "x32033", "x32034"],
+        [2, "add9", "x04230", "x03120", "A"],
+        [7, "add9", "320203", "320104"],
+        [9, "add9", "x02420", "x01320"],
+        [4, "add9", "024100", "024100"],
+        [9, "sus2", "x02200", "x01100"],
+        [9, "sus4", "x02230", "x01140"],
+        [2, "sus4", "xx0233", "xx0134"],
+        [2, "sus2", "xx0230", "xx0130"],
+        [4, "sus4", "022200", "023400"],
+        [7, "sus4", "330013", "340014"],
+        [9, "7", "x02020", "x02030"],
+        [4, "7", "020100", "020100"],
+        [2, "7", "xx0212", "xx0213"],
+        [7, "7", "320001", "210001"],
+        [11, "7", "x21202", "x21304"],
+        [0, "7", "x32310", "x32410"],
+        [0, "maj7", "x32000", "x32000"],
+        [7, "maj7", "320002", "210003"],
+        [5, "maj7", "xx3210", "xx3210"],
+        [2, "maj7", "xx0222", "xx0111"],
+        [9, "m7", "x02010", "x02010"],
+        [4, "m7", "020000", "020000"],
+        [2, "m7", "xx0211", "xx0211"],
+        [11, "m7", "x20202", "x10103"],
+        [7, "6", "320000", "210000"],
+        [0, "6", "x32210", "x32210"],
+        [9, "m6", "x02212", "x01112"],
+        [4, "6", "022120", "023120"],
+        [9, "6", "x02222", "x01111"],
+        [2, "m6", "xx0201", "xx0201"],
+        [2, "m7b5", "xx0111", "xx0111"],
+        [11, "m7b5", "x2323x", "x1324x"],
+        [6, "m7b5", "2x221x", "3x221x"],
+        [11, "dim7", "x2313x", "x2314x"],
+        [0, "dim7", "x3424x", "x3424x"],
+        [0, "aug", "x32110", "x32110"],
+        [4, "aug", "032110", "032110"],
+        [9, "aug", "x03221", "x03221"],
+        [7, "9", "320201", "210301"],
+        [0, "9", "x32333", "x32444"],
+        [9, "9", "x02423", "x02413"],
+        [4, "mMaj7", "021000", "021000"],
+        [9, "mMaj7", "x02110", "x02110"],
+        [7, "major", "x20003", "x10004", "B"],
+        [0, "major", "032010", "032010", "E"],
+        [2, "major", "2x0232", "1x0234", "F♯"],
+        [9, "m7", "302210", "302210", "G"],
+        [5, "major", "x33211", "x33211", "C"]
+      ];
+
+      function parsePattern(pattern) {
+        return pattern.split("").map(function (ch) { return ch === "x" ? null : Number(ch); });
+      }
+
+      // Transposable shapes. offsets/fingers low->high relative to the root
+      // fret; rootString is the string index (0 = low E) carrying the root.
+      var SHAPES = [
+        // E-shape (root on 6th string)
+        { rootString: 0, quality: "major", offsets: [0, 2, 2, 1, 0, 0], fingers: [0, 2, 3, 1, 0, 0] },
+        { rootString: 0, quality: "minor", offsets: [0, 2, 2, 0, 0, 0], fingers: [0, 2, 3, 0, 0, 0] },
+        { rootString: 0, quality: "7", offsets: [0, 2, 0, 1, 0, 0], fingers: [0, 2, 0, 1, 0, 0] },
+        { rootString: 0, quality: "maj7", offsets: [0, 2, 1, 1, 0, 0], fingers: [0, 3, 2, 1, 0, 0] },
+        { rootString: 0, quality: "m7", offsets: [0, 2, 0, 0, 0, 0], fingers: [0, 2, 0, 0, 0, 0] },
+        { rootString: 0, quality: "mMaj7", offsets: [0, 2, 1, 0, 0, 0], fingers: [0, 3, 2, 0, 0, 0] },
+        { rootString: 0, quality: "m7b5", offsets: [0, 1, 0, 0, null, null], fingers: [0, 1, 0, 0, null, null] },
+        { rootString: 0, quality: "dim7", offsets: [0, 1, 2, 0, 2, 0], fingers: [0, 1, 3, 0, 4, 0] },
+        { rootString: 0, quality: "aug", offsets: [0, 3, 2, 1, 1, 0], fingers: [0, 3, 2, 1, 1, 0] },
+        { rootString: 0, quality: "sus4", offsets: [0, 2, 2, 2, 0, 0], fingers: [0, 2, 3, 4, 0, 0] },
+        { rootString: 0, quality: "6", offsets: [0, 2, 2, 1, 2, 0], fingers: [0, 2, 3, 1, 4, 0] },
+        { rootString: 0, quality: "m6", offsets: [0, 2, 2, 0, 2, 0], fingers: [0, 2, 3, 0, 4, 0] },
+        { rootString: 0, quality: "9", offsets: [0, 2, 0, 1, 0, 2], fingers: [0, 2, 0, 1, 0, 4] },
+        { rootString: 0, quality: "add9", offsets: [0, 2, 2, 1, 0, 2], fingers: [0, 2, 3, 1, 0, 4] },
+        { rootString: 0, quality: "dim", offsets: [0, 1, 2, 0, null, null], fingers: [0, 1, 3, 0, null, null] },
+        // A-shape (root on 5th string)
+        { rootString: 1, quality: "major", offsets: [null, 0, 2, 2, 2, 0], fingers: [null, 0, 1, 2, 3, 0] },
+        { rootString: 1, quality: "minor", offsets: [null, 0, 2, 2, 1, 0], fingers: [null, 0, 2, 3, 1, 0] },
+        { rootString: 1, quality: "7", offsets: [null, 0, 2, 0, 2, 0], fingers: [null, 0, 2, 0, 3, 0] },
+        { rootString: 1, quality: "maj7", offsets: [null, 0, 2, 1, 2, 0], fingers: [null, 0, 3, 1, 4, 0] },
+        { rootString: 1, quality: "m7", offsets: [null, 0, 2, 0, 1, 0], fingers: [null, 0, 2, 0, 1, 0] },
+        { rootString: 1, quality: "mMaj7", offsets: [null, 0, 2, 1, 1, 0], fingers: [null, 0, 3, 1, 2, 0] },
+        { rootString: 1, quality: "m7b5", offsets: [null, 0, 1, 0, 1, null], fingers: [null, 0, 2, 0, 3, null] },
+        { rootString: 1, quality: "aug", offsets: [null, 0, 3, 2, 2, 1], fingers: [null, 0, 3, 2, 2, 1] },
+        { rootString: 1, quality: "sus4", offsets: [null, 0, 2, 2, 3, 0], fingers: [null, 0, 1, 2, 4, 0] },
+        { rootString: 1, quality: "sus2", offsets: [null, 0, 2, 2, 0, 0], fingers: [null, 0, 1, 2, 0, 0] },
+        { rootString: 1, quality: "6", offsets: [null, 0, 2, 2, 2, 2], fingers: [null, 0, 1, 2, 3, 4] },
+        { rootString: 1, quality: "m6", offsets: [null, 0, 2, 2, 1, 2], fingers: [null, 0, 2, 3, 1, 4] },
+        { rootString: 1, quality: "dim", offsets: [null, 0, 1, 2, 1, null], fingers: [null, 0, 1, 3, 2, null] },
+        // D-shape (root on 4th string, compact jazz voicings)
+        { rootString: 2, quality: "major", offsets: [null, null, 0, 2, 3, 2], fingers: [null, null, 0, 1, 3, 2] },
+        { rootString: 2, quality: "minor", offsets: [null, null, 0, 2, 3, 1], fingers: [null, null, 0, 2, 3, 1] },
+        { rootString: 2, quality: "7", offsets: [null, null, 0, 2, 1, 2], fingers: [null, null, 0, 2, 1, 3] },
+        { rootString: 2, quality: "maj7", offsets: [null, null, 0, 2, 2, 2], fingers: [null, null, 0, 2, 3, 4] },
+        { rootString: 2, quality: "m7", offsets: [null, null, 0, 2, 1, 1], fingers: [null, null, 0, 3, 1, 2] },
+        { rootString: 2, quality: "mMaj7", offsets: [null, null, 0, 2, 2, 1], fingers: [null, null, 0, 3, 4, 2] },
+        { rootString: 2, quality: "m7b5", offsets: [null, null, 0, 1, 1, 1], fingers: [null, null, 0, 2, 3, 4] },
+        { rootString: 2, quality: "dim7", offsets: [null, null, 0, 1, 0, 1], fingers: [null, null, 0, 2, 0, 3] },
+        { rootString: 2, quality: "6", offsets: [null, null, 0, 2, 0, 2], fingers: [null, null, 0, 2, 0, 3] },
+        { rootString: 2, quality: "m6", offsets: [null, null, 0, 2, 0, 1], fingers: [null, null, 0, 3, 0, 2] }
+      ];
+
+      function buildLibrary() {
+        var chords = [];
+        var seen = {};
+        function push(chord) {
+          var key = chord.name + "|" + chord.frets.map(function (f) { return f === null ? "x" : f; }).join(",");
+          if (seen[key]) return;
+          seen[key] = 1;
+          chords.push(chord);
+        }
+        MANUAL.forEach(function (row) {
+          var rootPc = row[0], quality = row[1], bass = row[4] || null;
+          var fretArr = parsePattern(row[2]);
+          var maxFret = Math.max.apply(null, fretArr.filter(function (f) { return f !== null; }));
+          push({
+            id: "m-" + chords.length,
+            name: chordName(rootPc, quality, bass),
+            rootPc: rootPc,
+            rootName: ROOT_NAMES[rootPc],
+            quality: quality,
+            category: SEVENTH_QUALITIES[quality] ? "seventh" : maxFret <= 3 ? "open" : "barre",
+            frets: fretArr,
+            fingers: parsePattern(row[3]),
+            bassName: bass
+          });
+        });
+        SHAPES.forEach(function (shape) {
+          var openPc = OPEN_PC[shape.rootString];
+          for (var rootPc = 0; rootPc < 12; rootPc++) {
+            var rootFret = (rootPc - openPc + 12) % 12;
+            if (rootFret > 9) continue;
+            var frets = shape.offsets.map(function (o) { return o === null ? null : o + rootFret; });
+            var maxFret = Math.max.apply(null, frets.filter(function (f) { return f !== null; }));
+            if (maxFret > 13) continue;
+            var fingers = shape.fingers.map(function (f, i) {
+              if (f === null || frets[i] === null) return null;
+              if (rootFret === 0) return f;
+              return f === 0 ? 1 : Math.min(f + 1, 4);
+            });
+            push({
+              id: "s-" + chords.length,
+              name: chordName(rootPc, shape.quality, null),
+              rootPc: rootPc,
+              rootName: ROOT_NAMES[rootPc],
+              quality: shape.quality,
+              category: SEVENTH_QUALITIES[shape.quality] ? "seventh" : rootFret === 0 ? "open" : "barre",
+              frets: frets,
+              fingers: fingers,
+              bassName: null
+            });
+          }
+        });
+        return chords;
+      }
+
+      var LIBRARY = buildLibrary();
+
+      // Note spelling / degree labels for the reveal
+      var LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+      var LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+      /* Spell a pitch class as a chord degree of the root (e.g. E♭ in Cm7). */
+      function spellNote(rootName, degreeLabel, pc) {
+        var rootIdx = LETTERS.indexOf(rootName.charAt(0));
+        var degreeNum = Number(degreeLabel.replace(/[^0-9]/g, "")) || 1;
+        var letter = LETTERS[(rootIdx + degreeNum - 1) % 7];
+        var diff = (pc - LETTER_PC[letter] + 12) % 12;
+        if (diff > 6) diff -= 12;
+        var accidental = diff === 0 ? "" : diff === 1 ? "♯" : diff === 2 ? "𝄪" : diff === -1 ? "♭" : diff === -2 ? "𝄫" : "";
+        return letter + accidental;
+      }
+
+      var FALLBACK_DEGREES = {
+        0: ROOT, 1: ["♭9", "降九音"], 2: ["9", "九音"], 3: M3, 4: M3J,
+        5: ["4", "四音"], 6: B5, 7: P5, 8: ["♭6", "小六音"], 9: ["6", "六音"],
+        10: B7, 11: M7
+      };
+
+      function chordNotes(chord) {
+        return chord.frets.map(function (fret, i) {
+          if (fret === null) {
+            return { stringIndex: i, stringZh: STRING_ZH[i], fret: null, noteName: null, degreeLabel: null, degreeZh: null };
+          }
+          var pc = (OPEN_PC[i] + fret) % 12;
+          var semi = (pc - chord.rootPc + 12) % 12;
+          var deg = QUALITIES[chord.quality].degrees[semi] || FALLBACK_DEGREES[semi];
+          return {
+            stringIndex: i,
+            stringZh: STRING_ZH[i],
+            fret: fret,
+            noteName: spellNote(chord.rootName, deg[0], pc),
+            degreeLabel: deg[0],
+            degreeZh: deg[1]
+          };
+        });
+      }
+
+      // Question picking (weighted toward weak qualities) + distractors
+      function pickChord(filter, weights, avoidId) {
+        var pool = LIBRARY.filter(function (c) { return filter === "all" || c.category === filter; });
+        if (!pool.length) pool = LIBRARY;
+        function weightOf(c) {
+          var w = 1;
+          if (filter === "all") {
+            // Keep open chords in the mix even though barre/seventh pools are bigger.
+            w *= c.category === "open" ? 3.2 : c.category === "barre" ? 1 : 1.15;
+          }
+          var s = weights[c.quality];
+          if (s && s.attempts > 0) {
+            w *= 1 + (s.errors / s.attempts) * 3 + Math.min(s.errors, 6) * 0.25;
+          }
+          if (c.id === avoidId) w *= 0.02;
+          return w;
+        }
+        var total = 0;
+        pool.forEach(function (c) { total += weightOf(c); });
+        var roll = Math.random() * total;
+        for (var i = 0; i < pool.length; i++) {
+          roll -= weightOf(pool[i]);
+          if (roll <= 0) return pool[i];
+        }
+        return pool[pool.length - 1];
+      }
+
+      var CONFUSABLE = {
+        major: ["maj7", "6", "add9", "sus4", "minor", "7"],
+        minor: ["m7", "m6", "sus2", "mMaj7", "major"],
+        "7": ["maj7", "m7", "9", "major"],
+        maj7: ["7", "6", "mMaj7", "major"],
+        m7: ["mMaj7", "m7b5", "7", "minor", "m6"],
+        mMaj7: ["m7", "maj7", "minor"],
+        m7b5: ["dim7", "m7", "dim"],
+        dim7: ["m7b5", "dim", "m7"],
+        aug: ["major", "7"],
+        dim: ["m7b5", "dim7", "minor"],
+        sus4: ["major", "sus2", "7"],
+        sus2: ["add9", "major", "sus4"],
+        add9: ["sus2", "major", "maj7", "9"],
+        "6": ["maj7", "m6", "major"],
+        m6: ["m7", "6", "minor", "m7b5"],
+        "9": ["7", "add9", "maj7"]
+      };
+
+      function shuffled(arr) {
+        var copy = arr.slice();
+        for (var i = copy.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = copy[i]; copy[i] = copy[j]; copy[j] = t;
+        }
+        return copy;
+      }
+
+      function buildOptions(chord) {
+        var options = [{ name: chord.name, rootPc: chord.rootPc, quality: chord.quality }];
+        var used = {};
+        used[chord.name] = 1;
+        function add(rootPc, quality, bassName) {
+          var name = chordName(rootPc, quality, bassName || null);
+          if (used[name]) return false;
+          // Plain root+quality would also describe a slash fingering's notes.
+          if (rootPc === chord.rootPc && quality === chord.quality && !bassName) return false;
+          used[name] = 1;
+          options.push({ name: name, rootPc: rootPc, quality: quality });
+          return true;
+        }
+        // Two same-root confusable qualities (tests quality recognition)…
+        var confusables = shuffled(CONFUSABLE[chord.quality]);
+        var sameRoot = 0;
+        confusables.forEach(function (q) {
+          if (sameRoot >= 2) return;
+          if (add(chord.rootPc, q)) sameRoot++;
+        });
+        // …one same quality, neighbouring root (tests root recognition).
+        shuffled([1, -1, 5, 7, 2, -2]).forEach(function (shift) {
+          if (options.length >= 4) return;
+          add((chord.rootPc + shift + 12) % 12, chord.quality);
+        });
+        confusables.forEach(function (q) {
+          if (options.length >= 4) return;
+          add(chord.rootPc, q);
+        });
+        return shuffled(options);
+      }
+      // === LOGIC END ===
+
+      // ---------------------------------------------------------------------
+      // Records: localStorage only, no server. Falls back to memory when
+      // storage is unavailable (private mode, file:// restrictions).
+      // ---------------------------------------------------------------------
+      var STORAGE_KEY = "cai-he-xian-attempts-v1";
+      var memoryAttempts = null;
+      function loadAttempts() {
+        if (memoryAttempts) return memoryAttempts;
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          var parsed = raw ? JSON.parse(raw) : [];
+          memoryAttempts = Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          memoryAttempts = [];
+        }
+        return memoryAttempts;
+      }
+      function saveAttempts() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryAttempts.slice(-3000)));
+        } catch (e) { /* keep playing with in-memory records */ }
+      }
+      function computeStats() {
+        var attempts = loadAttempts();
+        var byQuality = {};
+        var correct = 0, reactionSum = 0, reactionCount = 0;
+        attempts.forEach(function (a) {
+          var entry = byQuality[a.quality] || (byQuality[a.quality] = { quality: a.quality, attempts: 0, errors: 0, confusions: {} });
+          entry.attempts += 1;
+          if (a.correct) {
+            correct += 1;
+            if (typeof a.reactionMs === "number") { reactionSum += a.reactionMs; reactionCount += 1; }
+          } else {
+            entry.errors += 1;
+            if (a.chosenQuality && a.chosenQuality !== a.quality) {
+              entry.confusions[a.chosenQuality] = (entry.confusions[a.chosenQuality] || 0) + 1;
+            }
+          }
+        });
+        var list = Object.keys(byQuality).map(function (q) {
+          var s = byQuality[q];
+          var confusedWith = null, confusedCount = 0;
+          Object.keys(s.confusions).forEach(function (cq) {
+            if (s.confusions[cq] > confusedCount) { confusedWith = cq; confusedCount = s.confusions[cq]; }
+          });
+          return { quality: q, attempts: s.attempts, errors: s.errors, confusedWith: confusedWith, confusedCount: confusedCount };
+        });
+        return {
+          total: attempts.length,
+          correct: correct,
+          avgReactionMs: reactionCount ? Math.round(reactionSum / reactionCount) : null,
+          byQuality: list,
+          recent: attempts.slice(-12).reverse()
+        };
+      }
+
+      // ---------------------------------------------------------------------
+      // UI
+      // ---------------------------------------------------------------------
+      var CATEGORY_CHIPS = [
+        { key: "all", label: "全部混合" },
+        { key: "open", label: "開放和弦" },
+        { key: "barre", label: "封閉和弦" },
+        { key: "seventh", label: "七和弦・爵士" }
+      ];
+      var CATEGORY_ZH = { open: "開放和弦", barre: "封閉和弦", seventh: "七和弦" };
+
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+      /* Rough rendered width in ems, for auto-shrinking one-line text. */
+      function textUnits(s) {
+        var units = 0;
+        for (var i = 0; i < s.length; i++) {
+          var ch = s[i];
+          if (/[一-鿿＀-￯]/.test(ch)) units += 1;
+          else if (ch === " ") units += 0.3;
+          else if ("♭♯·–/".indexOf(ch) >= 0) units += 0.45;
+          else if (ch === "m" || ch === "M") units += 0.85;
+          else units += 0.58;
+        }
+        return units;
+      }
+      function degreeColor(label) {
+        if (!label) return "var(--text)";
+        if (label === "1") return "var(--accent)";
+        if (label.indexOf("3") >= 0) return "var(--good)";
+        if (label.indexOf("7") >= 0) return "#c77fb8";
+        if (label.indexOf("9") >= 0 || label === "2" || label === "6") return "#7fb3c7";
+        return "var(--text)";
+      }
+
+      function fretboardSvg(chord, revealed) {
+        var notes = chordNotes(chord);
+        var positive = chord.frets.filter(function (f) { return f !== null && f > 0; });
+        var maxFret = positive.length ? Math.max.apply(null, positive) : 1;
+        var minFret = positive.length ? Math.min.apply(null, positive) : 1;
+        var baseFret = maxFret <= 5 ? 1 : minFret;
+        var rows = Math.max(4, Math.min(5, maxFret - baseFret + 1));
+        var W = 320, left = 66, stringGap = 42, top = 58, rowH = 60;
+        var H = top + rows * rowH + 14;
+        function x(i) { return left + i * stringGap; }
+        function y(fret) { return top + (fret - baseFret) * rowH + rowH / 2; }
+
+        // Barre: 2+ strings sharing finger 1 on the same fret, spanning 3+ strings.
+        var barreGroups = {};
+        chord.frets.forEach(function (fret, i) {
+          if (fret !== null && fret > 0 && chord.fingers[i] === 1) {
+            (barreGroups[fret] = barreGroups[fret] || []).push(i);
+          }
+        });
+
+        var out = [];
+        out.push('<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+          esc(revealed ? chord.name + " 指型圖" : "和弦指型圖，猜猜看是什麼和弦") + '">');
+        out.push('<rect x="' + (left - 22) + '" y="' + (top - 6) + '" width="' + (stringGap * 5 + 44) +
+          '" height="' + (rows * rowH + 12) + '" rx="10" fill="var(--board)" stroke="var(--board-edge)" stroke-width="1.5"/>');
+        for (var r = 0; r <= rows; r++) {
+          out.push('<line x1="' + (left - 22) + '" x2="' + (left + stringGap * 5 + 22) +
+            '" y1="' + (top + r * rowH) + '" y2="' + (top + r * rowH) +
+            '" stroke="var(--board-edge)" stroke-width="' + (baseFret === 1 && r === 0 ? 7 : 2) + '"/>');
+        }
+        chord.frets.forEach(function (_, i) {
+          out.push('<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + (top - 6) + '" y2="' +
+            (top + rows * rowH + 6) + '" stroke="var(--string)" stroke-width="' + (3.2 - i * 0.42) + '" opacity="0.85"/>');
+        });
+        if (baseFret > 1) {
+          out.push('<text x="' + (left - 28) + '" y="' + (y(baseFret) + 5) +
+            '" text-anchor="end" font-size="15" font-weight="700" fill="var(--accent)">' + baseFret + "fr</text>");
+        }
+        Object.keys(barreGroups).forEach(function (fretKey) {
+          var idx = barreGroups[fretKey];
+          var fret = Number(fretKey);
+          if (idx.length < 2 || Math.max.apply(null, idx) - Math.min.apply(null, idx) < 2) return;
+          out.push('<rect x="' + (x(Math.min.apply(null, idx)) - 17) + '" y="' + (y(fret) - 17) +
+            '" width="' + ((Math.max.apply(null, idx) - Math.min.apply(null, idx)) * stringGap + 34) +
+            '" height="34" rx="17" fill="var(--text)" opacity="0.92"/>');
+        });
+        chord.frets.forEach(function (fret, i) {
+          var note = notes[i];
+          if (fret === null) {
+            out.push('<text x="' + x(i) + '" y="38" text-anchor="middle" font-size="22" font-weight="700" fill="var(--bad)">✕</text>');
+            return;
+          }
+          if (fret === 0) {
+            if (revealed && note.noteName) {
+              var c = degreeColor(note.degreeLabel);
+              out.push('<circle cx="' + x(i) + '" cy="29" r="17" fill="none" stroke="' + c + '" stroke-width="2.5"/>');
+              out.push('<text x="' + x(i) + '" y="28" text-anchor="middle" font-size="11" font-weight="700" fill="' + c + '" class="font-chord">' + esc(note.noteName) + "</text>");
+              out.push('<text x="' + x(i) + '" y="41" text-anchor="middle" font-size="12" font-weight="800" fill="' + c + '" class="font-chord">' + esc(note.degreeLabel || "") + "</text>");
+            } else {
+              out.push('<circle cx="' + x(i) + '" cy="30" r="9" fill="none" stroke="var(--text)" stroke-width="3"/>');
+            }
+            return;
+          }
+          var fill = revealed ? degreeColor(note.degreeLabel) : "var(--text)";
+          out.push('<circle cx="' + x(i) + '" cy="' + y(fret) + '" r="19" fill="' + fill + '"/>');
+          if (revealed) {
+            // note name on top, degree number (幾度) below
+            out.push('<text x="' + x(i) + '" y="' + (y(fret) - 1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#241a08" class="font-chord">' + esc(note.noteName || "") + "</text>");
+            out.push('<text x="' + x(i) + '" y="' + (y(fret) + 14) + '" text-anchor="middle" font-size="14" font-weight="800" fill="#241a08" class="font-chord">' + esc(note.degreeLabel || "") + "</text>");
+          } else {
+            var finger = chord.fingers[i];
+            out.push('<text x="' + x(i) + '" y="' + (y(fret) + 6) + '" text-anchor="middle" font-size="17" font-weight="700" fill="#241a08">' +
+              (finger && finger > 0 ? finger : "") + "</text>");
+          }
+        });
+        out.push("</svg>");
+        return out.join("");
+      }
+
+      // Chord strum (WebAudio pluck synthesis)
+      var audioCtx = null;
+      function strum(chord) {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          audioCtx.resume();
+          var now = audioCtx.currentTime;
+          chord.frets.forEach(function (fret, i) {
+            if (fret === null) return;
+            var midi = OPEN_MIDI[i] + fret;
+            var freq = 440 * Math.pow(2, (midi - 69) / 12);
+            var start = now + i * 0.07;
+            var gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(0.22, start + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, start + 2.2);
+            var filter = audioCtx.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(3200, start);
+            filter.frequency.exponentialRampToValueAtTime(700, start + 1.6);
+            [["triangle", 0, 1], ["sawtooth", 4, 0.25]].forEach(function (spec) {
+              var osc = audioCtx.createOscillator();
+              osc.type = spec[0];
+              osc.frequency.value = freq;
+              osc.detune.value = spec[1];
+              var oscGain = audioCtx.createGain();
+              oscGain.gain.value = spec[2];
+              osc.connect(oscGain);
+              oscGain.connect(filter);
+              osc.start(start);
+              osc.stop(start + 2.3);
+            });
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+          });
+        } catch (e) { /* audio unavailable; the quiz still works silently */ }
+      }
+
+      // State
+      var filter = "all";
+      var chord = null;
+      var options = [];
+      var answer = null; // { chosenName, chosenQuality, correct, reactionMs }
+      var streak = 0;
+      var session = { total: 0, correct: 0 };
+      var startedAt = Date.now();
+      var pausedAt = null;
+      var stats = computeStats();
+
+      function weightsMap() {
+        var map = {};
+        stats.byQuality.forEach(function (s) { map[s.quality] = { attempts: s.attempts, errors: s.errors }; });
+        return map;
+      }
+
+      function renderStats() {
+        $("accuracy").textContent = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) + "%" : "—";
+        $("streak").textContent = streak;
+        $("avgTime").textContent = stats.avgReactionMs != null ? (stats.avgReactionMs / 1000).toFixed(1) + "s" : "—";
+      }
+
+      function renderChips() {
+        $("chips").innerHTML = CATEGORY_CHIPS.map(function (chip) {
+          return '<button type="button" data-filter="' + chip.key + '" aria-pressed="' +
+            (filter === chip.key) + '">' + chip.label + "</button>";
+        }).join("");
+        Array.prototype.forEach.call($("chips").children, function (btn) {
+          btn.addEventListener("click", function () {
+            filter = btn.getAttribute("data-filter");
+            renderChips();
+            nextQuestion(null);
+          });
+        });
+      }
+
+      function formulaOf(c) {
+        var seen = {};
+        chordNotes(c).forEach(function (n) {
+          if (n.noteName && n.degreeLabel && !seen[n.degreeLabel]) seen[n.degreeLabel] = n.noteName;
+        });
+        var order = ["1", "♭3", "3", "2", "4", "♭5", "5", "♯5", "6", "𝄫7", "♭7", "7", "9"];
+        return order.filter(function (d) { return seen[d]; }).map(function (d) { return seen[d]; }).join("–");
+      }
+
+      function renderQuestion() {
+        $("chordName").textContent = answer ? chord.name : "？";
+        var positive = chord.frets.filter(function (f) { return f !== null && f > 0; });
+        var max = positive.length ? Math.max.apply(null, positive) : 1;
+        var min = positive.length ? Math.min.apply(null, positive) : 1;
+        $("caption").textContent =
+          CATEGORY_ZH[chord.category] +
+          (max > 5 ? " · 從第 " + min + " 格開始" : " · 第一把位") +
+          (answer ? " · 圓點上音名、下幾度" : " · 圓點裡是手指編號");
+        $("boardWrap").innerHTML = fretboardSvg(chord, answer !== null);
+        $("giveUpBtn").style.display = answer ? "none" : "";
+
+        var box = $("options");
+        box.className = "options" + (answer ? " answered" : "");
+        box.innerHTML = options.map(function (option, i) {
+          var isCorrect = option.name === chord.name;
+          var isChosen = answer && answer.chosenName === option.name;
+          var cls = answer && isCorrect ? "correct" : answer && isChosen ? "chosen-wrong" : "";
+          var mark = answer && isCorrect ? '<span class="mark-good">✓</span>'
+            : answer && isChosen ? '<span class="mark-bad">✕</span>' : "";
+          // Long names (E♭mMaj7) shrink instead of overflowing their cell.
+          var units = textUnits(option.name) + (mark ? 0.8 : 0);
+          var cap = answer ? 14 : 22;
+          var cell = answer ? 0.21 : 0.44; // fraction of container width per cell
+          var size = Math.min(cap, Math.floor((Math.min(window.innerWidth, 560) * cell) / Math.max(units, 1)));
+          return '<button type="button" class="font-chord ' + cls + '" data-i="' + i +
+            '" aria-label="選 ' + esc(option.name) + '" style="font-size:' + Math.max(size, 10) + 'px"' +
+            (answer ? " disabled" : "") + ">" + esc(option.name) + mark + "</button>";
+        }).join("");
+        Array.prototype.forEach.call(box.children, function (btn) {
+          btn.addEventListener("click", function () {
+            var option = options[Number(btn.getAttribute("data-i"))];
+            submitAnswer(option.name, option.quality, option.name === chord.name);
+          });
+        });
+
+        var reveal = $("reveal");
+        if (!answer) {
+          reveal.hidden = true;
+        } else {
+          reveal.hidden = false;
+          var verdict = answer.correct ? "答對了！"
+            : answer.chosenName ? "答錯了，你選 " + answer.chosenName : "答案揭曉";
+          var detail = QUALITIES[chord.quality].zh +
+            (chord.bassName ? "，低音 " + chord.bassName : "") + " · 組成音 " + formulaOf(chord);
+          var line = $("revealLine");
+          line.innerHTML =
+            '<span class="' + (answer.correct ? "verdict-good" : "verdict-bad") + '">' + esc(verdict) + "</span> " +
+            '<span class="font-chord" style="font-weight:700">' + esc(chord.name) + "</span>" +
+            '<span class="detail">' + esc(detail) + "</span>";
+          // One line, no wrap: shrink the type to fit the card width.
+          var units = textUnits(verdict + " " + chord.name + " " + detail);
+          var width = Math.min(window.innerWidth, 560) - 48;
+          line.style.fontSize = Math.max(9, Math.min(14, width / Math.max(units, 1))) + "px";
+        }
+        renderStats();
+      }
+
+      function nextQuestion(avoidId) {
+        chord = pickChord(filter, weightsMap(), avoidId);
+        options = buildOptions(chord);
+        answer = null;
+        startedAt = Date.now();
+        $("timer").textContent = "0s";
+        renderQuestion();
+      }
+
+      function submitAnswer(chosenName, chosenQuality, correct) {
+        if (answer) return;
+        var reactionMs = Date.now() - startedAt;
+        answer = { chosenName: chosenName, chosenQuality: chosenQuality, correct: correct, reactionMs: reactionMs };
+        streak = correct ? streak + 1 : 0;
+        session.total += 1;
+        if (correct) session.correct += 1;
+        loadAttempts().push({
+          quality: chord.quality,
+          chosenQuality: chosenQuality,
+          chordName: chord.name,
+          chosenName: chosenName,
+          category: chord.category,
+          correct: correct,
+          reactionMs: reactionMs
+        });
+        saveAttempts();
+        stats = computeStats();
+        $("timer").textContent = (reactionMs / 1000).toFixed(1) + "s";
+        renderQuestion();
+      }
+
+      // Weakness popup (timer pauses while open)
+      function renderWeakness() {
+        $("weakTotal").textContent = "累計 " + stats.total + " 題" +
+          (session.total > 0 ? " · 本次 " + session.correct + "/" + session.total : "");
+        var weakness = stats.byQuality
+          .filter(function (s) { return s.attempts > 0; })
+          .sort(function (a, b) {
+            return b.errors / b.attempts - a.errors / a.attempts || b.errors - a.errors;
+          });
+        var html = "";
+        if (!weakness.length) {
+          html = '<p class="empty">還沒有紀錄，答完第一題這裡就會開始統計。</p>';
+        } else {
+          html = '<ul class="weak-list">' + weakness.map(function (s) {
+            var info = QUALITIES[s.quality];
+            var errorRate = Math.round((s.errors / s.attempts) * 100);
+            var confused = s.confusedWith ? QUALITIES[s.confusedWith] : null;
+            var barColor = errorRate >= 50 ? "var(--bad)" : errorRate >= 25 ? "var(--accent)" : "var(--good)";
+            return "<li>" +
+              '<div class="row"><span>' + esc(info ? info.zh : s.quality) +
+              (info ? '<span class="example font-chord">C' + esc(info.suffix) + "</span>" : "") +
+              '</span><span class="rate">錯 ' + errorRate + "%（" + s.errors + "/" + s.attempts + "）</span></div>" +
+              '<div class="bar"><i style="width:' + errorRate + "%;background:" + barColor + '"></i></div>' +
+              (confused && s.confusedCount > 0
+                ? '<p class="confused">常認成' + esc(confused.zh) +
+                  '<span class="font-chord">（C' + esc(confused.suffix) + "）</span>，" + s.confusedCount + " 次</p>"
+                : "") +
+              "</li>";
+          }).join("") + "</ul>";
+        }
+        if (stats.recent.length) {
+          html += '<h3 class="recent-title">最近作答</h3><ul class="recent">' +
+            stats.recent.map(function (r) {
+              return '<li class="font-chord ' + (r.correct ? "ok" : "no") + '" title="' +
+                esc(r.correct ? "答對" : "你答 " + (r.chosenName || "不知道")) + '">' +
+                esc(r.chordName) + " " + (r.correct ? "✓" : "✕") + "</li>";
+            }).join("") + "</ul>";
+        }
+        if (stats.total > 0) {
+          html += '<div class="reset-zone" id="resetZone">' +
+            '<button type="button" class="link" id="resetBtn">清除統計重新開始</button></div>';
+        }
+        $("weakBody").innerHTML = html;
+        var resetBtn = $("resetBtn");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", function () {
+            $("resetZone").innerHTML = "確定清除全部紀錄？" +
+              '<button type="button" class="danger" id="resetYes">清除</button>' +
+              '<button type="button" class="cancel" id="resetNo">取消</button>';
+            $("resetYes").addEventListener("click", function () {
+              memoryAttempts = [];
+              saveAttempts();
+              stats = computeStats();
+              streak = 0;
+              session = { total: 0, correct: 0 };
+              renderStats();
+              renderWeakness();
+            });
+            $("resetNo").addEventListener("click", renderWeakness);
+          });
+        }
+      }
+
+      function openWeakness() {
+        if (!answer) pausedAt = Date.now();
+        renderWeakness();
+        $("overlay").hidden = false;
+      }
+      function closeWeakness() {
+        $("overlay").hidden = true;
+        if (pausedAt !== null) {
+          startedAt += Date.now() - pausedAt;
+          pausedAt = null;
+        }
+      }
+
+      $("openWeak").addEventListener("click", openWeakness);
+      $("closeWeak").addEventListener("click", closeWeakness);
+      $("overlay").addEventListener("click", function (e) {
+        if (e.target === $("overlay")) closeWeakness();
+      });
+      $("listenBtn").addEventListener("click", function () { strum(chord); });
+      $("giveUpBtn").addEventListener("click", function () { submitAnswer(null, null, false); });
+      $("nextBtn").addEventListener("click", function () { nextQuestion(chord.id); });
+      document.addEventListener("keydown", function (e) {
+        if (!$("overlay").hidden) {
+          if (e.key === "Escape") closeWeakness();
+          return;
+        }
+        if (!answer && ["1", "2", "3", "4"].indexOf(e.key) >= 0) {
+          var option = options[Number(e.key) - 1];
+          if (option) submitAnswer(option.name, option.quality, option.name === chord.name);
+        } else if (answer && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          nextQuestion(chord.id);
+        }
+      });
+      window.addEventListener("resize", renderQuestion);
+
+      setInterval(function () {
+        if (!answer && pausedAt === null) {
+          $("timer").textContent = Math.floor((Date.now() - startedAt) / 1000) + "s";
+        }
+      }, 250);
+
+      renderChips();
+      nextQuestion(null);
+    </script>
+  </body>
+</html>
