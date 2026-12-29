@@ -64,16 +64,22 @@
       .stats .fig b { display: block; font-size: 16px; line-height: 1.2; font-variant-numeric: tabular-nums; }
       .stats .fig span { display: block; font-size: 10px; line-height: 1; color: var(--dim); }
       .stats .fig .accent { color: var(--accent); }
-      .weak-btn {
+      .stats-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+      .weak-btn, .answer-audio-btn {
         flex-shrink: 0;
         border: 1px solid var(--border);
         background: var(--surface);
         color: var(--dim);
         border-radius: 999px;
-        padding: 6px 12px;
-        font-size: 12px;
+        padding: 6px 9px;
+        font-size: 11px;
         font-weight: 500;
         white-space: nowrap;
+      }
+      .answer-audio-btn[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
       }
 
       /* category chips: always one row */
@@ -286,7 +292,10 @@
           <div class="fig"><b class="font-chord" id="avgTime">—</b><span>平均</span></div>
           <div class="fig"><b class="font-chord" id="timer">0s</b><span>計時</span></div>
         </div>
-        <button type="button" class="weak-btn" id="openWeak">弱點區</button>
+        <div class="stats-actions">
+          <button type="button" class="weak-btn" id="openWeak">弱點區</button>
+          <button type="button" class="answer-audio-btn" id="answerAudioToggle" aria-label="送出答案後播放正確和弦聲音" aria-pressed="false">答後播：關</button>
+        </div>
       </section>
 
       <nav class="chips" aria-label="和弦範圍" id="chips"></nav>
@@ -675,7 +684,21 @@
       // storage is unavailable (private mode, file:// restrictions).
       // ---------------------------------------------------------------------
       var STORAGE_KEY = "cai-he-xian-attempts-v1";
+      var ANSWER_AUDIO_STORAGE_KEY = "cai-he-xian-play-answer-v1";
       var memoryAttempts = null;
+      function loadAnswerAudioEnabled() {
+        try {
+          return window.localStorage.getItem(ANSWER_AUDIO_STORAGE_KEY) === "true";
+        } catch (e) {
+          return false;
+        }
+      }
+      var answerAudioEnabled = loadAnswerAudioEnabled();
+      function renderAnswerAudioToggle() {
+        var toggle = $("answerAudioToggle");
+        toggle.setAttribute("aria-pressed", answerAudioEnabled ? "true" : "false");
+        toggle.textContent = "答後播：" + (answerAudioEnabled ? "開" : "關");
+      }
       function loadAttempts() {
         if (memoryAttempts) return memoryAttempts;
         try {
@@ -1017,6 +1040,7 @@
         stats = computeStats();
         $("timer").textContent = (reactionMs / 1000).toFixed(1) + "s";
         renderQuestion();
+        if (answerAudioEnabled) strum(chord);
       }
 
       // Weakness popup (timer pauses while open)
@@ -1096,6 +1120,13 @@
       }
 
       $("openWeak").addEventListener("click", openWeakness);
+      $("answerAudioToggle").addEventListener("click", function () {
+        answerAudioEnabled = !answerAudioEnabled;
+        try {
+          window.localStorage.setItem(ANSWER_AUDIO_STORAGE_KEY, String(answerAudioEnabled));
+        } catch (e) { /* keep the setting for this session */ }
+        renderAnswerAudioToggle();
+      });
       $("closeWeak").addEventListener("click", closeWeakness);
       $("overlay").addEventListener("click", function (e) {
         if (e.target === $("overlay")) closeWeakness();
@@ -1125,6 +1156,7 @@
       }, 250);
 
       renderChips();
+      renderAnswerAudioToggle();
       nextQuestion(null);
     </script>
   </body>
