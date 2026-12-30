@@ -495,6 +495,54 @@
         { rootString: 2, quality: "m6", offsets: [null, null, 0, 2, 0, 1], fingers: [null, null, 0, 3, 0, 2] }
       ];
 
+      // Drop-2 patterns on strings 4-3-2-1. The four inversions place the
+      // root on strings 4, 2, 3, and 1 respectively. These are the 12
+      // patterns: four root positions for maj7, m7, and dominant 7.
+      var DROP2_TYPES = [
+        { quality: "maj7", third: 4, fifth: 7, seventh: 11 },
+        { quality: "m7", third: 3, fifth: 7, seventh: 10 },
+        { quality: "7", third: 4, fifth: 7, seventh: 10 }
+      ];
+      var DROP2_ROOT_STRINGS = [2, 4, 3, 5];
+
+      function findDrop2Frets(rootPc, intervals, rootString) {
+        var stringIndexes = [2, 3, 4, 5]; // 4th through 1st strings
+        var candidates = stringIndexes.map(function (stringIndex, i) {
+          var pitchClass = (rootPc + intervals[i]) % 12;
+          var frets = [];
+          for (var fret = 0; fret <= 14; fret++) {
+            if ((OPEN_PC[stringIndex] + fret) % 12 === pitchClass) frets.push(fret);
+          }
+          return frets;
+        });
+        var best = null;
+        var bestScore = Infinity;
+        function search(i, picked) {
+          if (i === stringIndexes.length) {
+            var midi = picked.map(function (fret, j) { return OPEN_MIDI[stringIndexes[j]] + fret; });
+            if (!midi.every(function (note, j) { return j === 0 || midi[j - 1] < note; })) return;
+            var rootSlot = stringIndexes.indexOf(rootString);
+            if (rootSlot < 0 || intervals[rootSlot] !== 0) return;
+            var low = Math.min.apply(null, picked);
+            var high = Math.max.apply(null, picked);
+            var score = (high - low) * 1000 + high * 10 + picked.reduce(function (sum, f) { return sum + f; }, 0);
+            if (score < bestScore) {
+              bestScore = score;
+              best = picked.slice();
+            }
+            return;
+          }
+          candidates[i].forEach(function (fret) {
+            picked.push(fret);
+            search(i + 1, picked);
+            picked.pop();
+          });
+        }
+        search(0, []);
+        if (!best) return null;
+        return [null, null].concat(best);
+      }
+
       function buildLibrary() {
         var chords = [];
         var seen = {};
@@ -545,6 +593,33 @@
               bassName: null
             });
           }
+        });
+        DROP2_TYPES.forEach(function (type) {
+          var orders = [
+            [0, type.fifth, type.seventh, type.third],
+            [type.third, type.seventh, 0, type.fifth],
+            [type.fifth, 0, type.third, type.seventh],
+            [type.seventh, type.third, type.fifth, 0]
+          ];
+          orders.forEach(function (intervals, inversion) {
+            for (var rootPc = 0; rootPc < 12; rootPc++) {
+              var frets = findDrop2Frets(rootPc, intervals, DROP2_ROOT_STRINGS[inversion]);
+              if (!frets) continue;
+              push({
+                id: "d2-" + chords.length,
+                name: chordName(rootPc, type.quality, null),
+                rootPc: rootPc,
+                rootName: ROOT_NAMES[rootPc],
+                quality: type.quality,
+                category: "seventh",
+                voicing: "drop2",
+                rootString: DROP2_ROOT_STRINGS[inversion],
+                frets: frets,
+                fingers: [null, null, 0, 0, 0, 0],
+                bassName: null
+              });
+            }
+          });
         });
         return chords;
       }
